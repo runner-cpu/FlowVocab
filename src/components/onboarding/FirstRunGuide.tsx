@@ -56,9 +56,14 @@ export default function FirstRunGuide() {
   return <div className="guide-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
     <section className="first-run-guide" role="dialog" aria-modal="true" aria-labelledby="first-run-title">
       <button ref={closeButton} className="guide-close" aria-label="关闭新手指南" onClick={close}><X size={18} /></button>
-      <span className="guide-kicker">FLOWVOCAB EXPEDITION</span><h2 id="first-run-title">选择你的第一条航线</h2><p>所有进度都保存在本机。六个训练模块串成一条港口航线，按章节点亮灯塔，不需要网络。</p>
-      <div className="guide-steps"><div><Map aria-hidden="true" /><strong>航线地图</strong><span>首页按顺序解锁六座灯塔，完成后掉落星尘与星级。</span></div><div><Route aria-hidden="true" /><strong>关卡结算</strong><span>每关按正确率给 1–3 星，只保留最好成绩，重玩不掉星。</span></div><div><Keyboard aria-hidden="true" /><strong>快捷键</strong><span>六个模块的选择题都能用数字键作答：词汇答对后 Enter 进入下一题，语法、句子、阅读、写作答错后 Enter 重新作答。</span></div><div><BarChart3 aria-hidden="true" /><strong>离线智能</strong><span>听力含语音陪练跟读评分；答错会显示错因卡与形近词对比。</span></div></div>
-      <div className="guide-actions"><button className="btn btn-ghost" onClick={() => { close(); go('dashboard') }}>先看成长图谱</button><button className="btn btn-primary" onClick={() => { close(); go('home') }}>前往航线地图</button></div>
+      <span className="guide-kicker">FLOWVOCAB EXPEDITION</span><h2 id="first-run-title">选择你的第一条航线</h2><p>首页可选题量和题型。每答完一题，学习记录就会保存到当前浏览器。</p>
+      <div className="guide-steps">
+        <div><Map aria-hidden="true" /><strong>航线地图</strong><span>按顺序点亮灯塔，或从训练场直接进入已开放的模块。</span></div>
+        <div><Route aria-hidden="true" /><strong>关卡结算</strong><span>至少答两题才结算章节星级。重练保留最好成绩，提升星级可补领星尘。</span></div>
+        <div><Keyboard aria-hidden="true" /><strong>快捷键</strong><span>带数字标记的选项可用数字键选择。词汇答题后按 Enter 继续，拼写时按 Enter 提交。</span></div>
+        <div><BarChart3 aria-hidden="true" /><strong>离线学习</strong><span>首次使用请联网加载题库。离线时可使用已缓存的内容，语音功能取决于设备和网络。</span></div>
+      </div>
+      <div className="guide-actions"><button className="btn btn-ghost" onClick={() => { close(); go('dashboard') }}>先看成长图谱</button><button className="btn btn-primary" onClick={() => { close(); go('home', 'route-map') }}>前往航线地图</button></div>
     </section>
   </div>
 }

@@ -1,89 +1,142 @@
-import { ArrowRight, BookOpen, BookOpenText, Check, ClipboardList, Flame, GitBranch, Headphones, PenLine, Play, Puzzle, Sparkles, Star, Target, Trophy } from 'lucide-react'
+import { ArrowRight, Check, ChevronRight, ClipboardList, Compass, History, Map, Play, Route } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { useUI } from '../store/gameStore'
+import { useUI, type VocabPlan } from '../store/gameStore'
 import { useProgress } from '../store/progressStore'
-import { LEARNING_TRACKS, MODULE_META, type LearningTrack, type ModuleKey } from '../types'
+import { LEARNING_TRACKS, MODULE_META, TRACK_MODULE_FOCUS, type LearningTrack, type ModuleKey } from '../types'
 import { LEARNING_SCENES } from '../data/learningScenes'
 import { isModuleAvailable } from '../data/curriculum'
-import SpotlightCard from '../components/ui/SpotlightCard'
-import RevealOnScroll from '../components/ui/RevealOnScroll'
-import AnimatedNumber from '../components/ui/AnimatedNumber'
+import { MODULE_ICONS } from '../components/ui/moduleIcons'
 import ProgressionPanel from '../components/dashboard/ProgressionPanel'
 import ResponsiveSceneImage from '../components/ui/ResponsiveSceneImage'
 import WorldMap from '../components/game/WorldMap'
 import CurriculumMap from '../components/dashboard/CurriculumMap'
 import { CHAPTERS, chapterView } from '../engine/chapters'
 import { useNow } from '../hooks/useNow'
+import { usePageAnchor } from '../hooks/usePageAnchor'
 import { dayKey } from '../engine/forget'
+import './Home.css'
 
-const MODULES: ModuleKey[] = ['vocab', 'grammar', 'sentence', 'listening', 'writing', 'reading']
-const JOURNEY: { module: ModuleKey; title: string; target: number; icon: typeof BookOpen }[] = [
-  { module: 'vocab', title: '完成 5 次词汇作答', target: 5, icon: BookOpen },
-  { module: 'listening', title: '完成 1 次听力作答', target: 1, icon: Headphones },
-  { module: 'sentence', title: '完成 3 次句子练习', target: 3, icon: PenLine }
-]
-const SCENE_ICONS: Record<ModuleKey, typeof BookOpen> = { vocab: BookOpen, grammar: GitBranch, sentence: Puzzle, listening: Headphones, writing: PenLine, reading: BookOpenText }
 const TRACK_ORDER: LearningTrack[] = ['primary', 'middle-high', 'advanced', 'cet']
+const MODES = [
+  { id: 'mixed', name: '混合', description: '认词、听音和拼写交替练习' },
+  { id: 'meaning', name: '认词', description: '看英文单词，选出对应的释义' },
+  { id: 'spelling', name: '拼写', description: '根据中文释义，写出英文单词' }
+] as const
+
+function PracticeLauncher({ track, plan }: { track: LearningTrack; plan: VocabPlan }) {
+  const setPlan = useUI(s => s.setVocabPlan)
+  const go = useUI(s => s.go)
+  const mode = MODES.find(option => option.id === plan.mode)!
+  return <article className="practice-launcher" aria-labelledby="mission-title">
+    <div className="quest-card">
+      <ResponsiveSceneImage assetStem="neon-harbor-quest" eager sizes="(max-width: 900px) 100vw, (max-width: 1360px) 64vw, 850px" alt="戴耳机的小狐狸站在夜色港湾，准备展开英语词汇探险" />
+      <div className="quest-copy">
+        <span><Compass size={17} aria-hidden />{LEARNING_TRACKS[track].label} · 微光港</span>
+        <h1 id="mission-title">词汇探险</h1>
+        <p>{mode.description}</p>
+        <button className="btn quest-start" onClick={() => go('vocab')}>
+          <Play size={16} fill="currentColor" aria-hidden />开始{plan.mode === 'mixed' ? '练习' : mode.name} · {plan.size} 题
+        </button>
+      </div>
+    </div>
+    <div className="round-options">
+      <div role="group" aria-label="每轮题量"><span>题量</span>
+        {([5, 10, 30] as const).map(size => <button key={size} aria-pressed={plan.size === size} onClick={() => setPlan({ ...plan, size })}>{size} 题</button>)}
+      </div>
+      <div role="group" aria-label="词汇题型"><span>题型</span>
+        {MODES.map(({ id, name }) => <button key={id} aria-pressed={plan.mode === id} onClick={() => setPlan({ ...plan, mode: id })}>{name}</button>)}
+      </div>
+    </div>
+  </article>
+}
 
 export default function Home() {
-  const go = useUI((s) => s.go)
-  const profile = useProgress((s) => s.profile)
-  const planet = useProgress((s) => s.planet)
-  const storedDaily = useProgress((s) => s.daily)
-  const progress = useProgress((s) => s.progress)
-  const userWords = useProgress((s) => s.userWords)
+  usePageAnchor('home')
+  const go = useUI(s => s.go)
+  const reviewDue = useUI(s => s.reviewDue)
+  const plan = useUI(s => s.vocabPlan)
+  const track = useUI(s => s.track)
+  const setTrack = useUI(s => s.setTrack)
+  const planet = useProgress(s => s.planet)
+  const storedDaily = useProgress(s => s.daily)
+  const progress = useProgress(s => s.progress)
+  const userWords = useProgress(s => s.userWords)
   const now = useNow()
   const daily = storedDaily?.date === dayKey(now) ? storedDaily : null
   const xpToday = daily?.xp ?? 0
   const goal = planet?.dailyGoal ?? 100
-  const pct = Math.min(100, Math.round((xpToday / Math.max(goal, 1)) * 100))
-  const completedModules = Object.values(daily?.modules ?? {}).filter((n) => n > 0).length
-  const dueWords = userWords.filter((word) => word.nextReview <= now).length
-  const radar = progress?.radar
-  const track = useUI((s) => s.track)
-  const setTrack = useUI((s) => s.setTrack)
-  const trackMeta = LEARNING_TRACKS[track]
-  const weakest = MODULES.filter(key => isModuleAvailable(track, key)).reduce((low, key) => (radar?.[key] ?? 0) < (radar?.[low] ?? 0) ? key : low, 'vocab')
-  const journey = JOURNEY.map(item => isModuleAvailable(track, item.module) ? item : { module: 'grammar' as const, title: '完成 3 次语法作答', target: 3, icon: GitBranch })
-  const mapChapters = chapterView(CHAPTERS, progress?.chapterStars ?? {}, (module) => isModuleAvailable(track, module), track)
-  const stardust = progress?.stardust ?? 0
-  /** 待回顾错题数：首页给一个入口，不必先去成长图谱找。 */
+  const pct = Math.min(100, Math.floor(xpToday / Math.max(goal, 1) * 100))
+  const dueWords = new Set(userWords.filter(word => word.nextReview <= now).map(word => word.wordId)).size
   const mistakeCount = progress?.mistakes?.length ?? 0
+  const radar = progress?.radar
+  const available = LEARNING_SCENES.map(scene => scene.module).filter(key => isModuleAvailable(track, key))
+  const completed = available.filter(key => daily?.modules[key]).length
+  const weakest = available.reduce((low, key) => (radar?.[key] ?? 0) < (radar?.[low] ?? 0) ? key : low, 'vocab')
+  const journey: [ModuleKey, number][] = [['vocab', 5], ['listening', 1], [available.includes('sentence') ? 'sentence' : 'grammar', 3]]
+  const mapChapters = chapterView(CHAPTERS, progress?.chapterStars ?? {}, key => available.includes(key), track)
+  const lit = mapChapters.filter(chapter => chapter.available && chapter.stars > 0).length
 
   return <div className="adventure-home">
-    <header className="mission-heading">
-      <div><p><Target size={16} /> 今日任务 · {trackMeta.shortLabel}</p><h1>探索、练习、<span>持续成长。</span></h1><small>{trackMeta.goal}。不必学很久，只要完成下一站。</small></div>
-      <button className="focus-link" onClick={() => go(weakest)}>今日补强：{MODULE_META[weakest].name.split('·')[0]} <ArrowRight size={16} /></button>
-    </header>
-
     <section className="track-switcher" aria-label="选择学习阶段">
-      <div className="track-switcher-copy"><span>学习路线</span><strong>{trackMeta.label}</strong><small>{trackMeta.description}</small></div>
-      <div className="track-options">{TRACK_ORDER.map((key) => <button key={key} aria-pressed={track === key} className={`track-option ${track === key ? 'active' : ''}`} style={{ '--track-accent': LEARNING_TRACKS[key].accent } as CSSProperties} onClick={() => setTrack(key)}>{LEARNING_TRACKS[key].shortLabel}<small>{key === 'primary' ? '图像启蒙' : key === 'cet' ? '目标冲刺' : '能力进阶'}</small></button>)}</div>
+      <span><Route size={18} aria-hidden />学习路线</span>
+      <div className="track-options">{TRACK_ORDER.map(key => (
+        <button key={key} className="track-option" aria-pressed={track === key} onClick={() => setTrack(key)}>
+          {LEARNING_TRACKS[key].shortLabel}
+        </button>
+      ))}</div>
+      <button className="map-shortcut" onClick={() => go('home', 'route-map')}><Map size={17} aria-hidden />航线地图<ChevronRight size={15} aria-hidden /></button>
     </section>
 
-    <CurriculumMap />
+    <div className="mission-layout">
+      <PracticeLauncher track={track} plan={plan} />
+      <section className="journey-panel" aria-labelledby="journey-title">
+        <div className="journey-heading">
+          <div><h2 id="journey-title">今日旅程</h2><p>{xpToday} / {goal} XP <span>{pct >= 100 ? '今日目标已完成' : `再获得 ${goal - xpToday} XP`}</span></p></div>
+          <div className="progress-ring" style={{ '--progress': `${pct * 3.6}deg` } as CSSProperties}><b>{pct}%</b></div>
+        </div>
+        <div className="journey-track">{journey.map(([key, target]) => {
+          const count = daily?.modules[key] ?? 0
+          const complete = count >= target
+          const Icon = complete ? Check : MODULE_ICONS[key]
+          return <button key={key} className={`journey-step ${complete ? 'complete' : ''}`} onClick={() => go(key)}>
+            <Icon size={18} aria-hidden /><span>{MODULE_META[key].name.split('·')[0]}练习</span>
+            <small>{complete ? '已完成' : `${count} / ${target}`}</small><ChevronRight size={16} aria-hidden />
+          </button>
+        })}</div>
+        <div className="review-actions">
+          <button disabled={!dueWords} onClick={reviewDue} aria-describedby={dueWords ? 'due-note' : undefined}>
+            <History size={17} aria-hidden />{dueWords ? '开始复习' : '待复习'}<b>{dueWords}</b>
+          </button>
+          <button onClick={() => go('mistakes')}><ClipboardList size={17} aria-hidden />错题本<b>{mistakeCount}</b></button>
+        </div>
+        {dueWords > 0 && <p className="due-note" id="due-note"><span>{dueWords} 张记忆卡正在等你</span>，本轮复习 {Math.min(plan.size, dueWords)} 个。各路线共用复习队列。</p>}
+      </section>
+    </div>
 
-    <section className="mission-layout" aria-label="今日核心任务">
-      <article className="quest-card"><ResponsiveSceneImage assetStem="neon-harbor-quest" eager sizes="(max-width: 640px) 100vw, 65vw" alt="戴耳机的小狐狸站在夜色港湾，准备展开英语词汇探险" /><div className="quest-copy"><span className="quest-type">词汇探险</span><h2>微光港 · 记忆航线</h2><p>在真实语境里认出新词，让每一次选择都推动故事向前。</p><button className="btn quest-start" onClick={() => go('vocab')}><Play size={17} fill="currentColor" /> 开始任务</button></div></article>
-      <aside className="mission-stats" aria-label="学习状态">
-        <div className="progress-stat"><div className="progress-ring" style={{ '--progress': `${pct * 3.6}deg` } as React.CSSProperties}><strong>{pct}%</strong><span>今日进度</span></div><div><b>学习进度</b><p>{pct >= 100 ? '今日目标已完成' : `再获得 ${Math.max(0, goal - xpToday)} XP`}</p></div></div>
-        <div className="compact-stat"><Flame size={21} /><div><span>连续学习</span><strong>{profile?.streakDays ?? 0}<small> 天</small></strong></div></div>
-        <div className="compact-stat"><Star size={21} /><div><span>累计经验</span><strong>{profile?.totalXp ?? 0}<small> XP</small></strong></div></div>
-      </aside>
+    <div className="learning-section-heading" id="training-ground" tabIndex={-1}>
+      <h2>训练场</h2><span>{completed}/{available.length} 今日已探索</span>
+      {available.some(key => radar?.[key]) && <button className="focus-link" onClick={() => go(weakest)}>今日补强 · {MODULE_META[weakest].name.split('·')[0]} <ArrowRight size={16} aria-hidden /></button>}
+    </div>
+    <section className="learning-scenes" aria-label="英语学习模块">
+      {LEARNING_SCENES.map(({ module: key, title, visual }) => {
+        const meta = MODULE_META[key]
+        const mastery = radar?.[key] ?? 0
+        const Icon = MODULE_ICONS[key]
+        const open = available.includes(key)
+        return <button key={key} type="button" disabled={!open} className="scene-card" onClick={() => go(key)}>
+          <ResponsiveSceneImage className="scene-visual" assetStem={visual} sizes="(max-width: 800px) 50vw, (max-width: 1360px) 33vw, 430px" alt={`${title}学习场景插画`} />
+          <span className="scene-icon"><Icon size={17} aria-hidden />{meta.name.split('·')[0]}</span>
+          <span className="scene-copy"><strong>{title}</strong><small>{open ? TRACK_MODULE_FOCUS[track][key] : '此路线暂未开放'}</small></span>
+          {open && <span className="scene-progress"><span className="sr-only">练习进度</span><i><i style={{ width: `${mastery}%` }} /></i>{mastery}%</span>}
+        </button>
+      })}
     </section>
 
+    <div className="learning-section-heading" id="route-map" tabIndex={-1}>
+      <h2>航线地图</h2><span>{lit}/{available.length} 已点亮 · 星尘 {progress?.stardust ?? 0}</span>
+    </div>
+    <WorldMap chapters={mapChapters} onEnter={chapter => go(chapter.module)} />
     <ProgressionPanel />
-    <div className="learning-section-heading"><div><h2>航线地图</h2><p>沿暮色海港依次点亮六座灯塔，每一站都会留下星级与星尘。</p></div><span>{mapChapters.filter(chapter => chapter.stars > 0).length}/6 已点亮 · 星尘 {stardust}</span></div>
-    <WorldMap chapters={mapChapters} onEnter={(chapter) => go(chapter.module)} />
-
-    <RevealOnScroll><section className="journey-panel" aria-labelledby="journey-title"><div className="panel-heading"><div><Sparkles size={18} /><h2 id="journey-title">今日旅程</h2></div><p>完成三个短任务，留下比“三分钟热度”更可靠的轨迹。</p></div><div className="journey-track">{journey.map((item, index) => { const count = daily?.modules?.[item.module] ?? 0; const complete = count >= item.target; const Icon = item.icon; return <button key={item.module} className={`journey-step ${complete ? 'complete' : ''}`} onClick={() => go(item.module)}><span className="step-icon">{complete ? <Check size={20} /> : <Icon size={20} />}</span><span><strong>{item.title}</strong><small>{complete ? '已完成' : `${count}/${item.target} 次作答`}</small></span>{index < JOURNEY.length - 1 ? <i aria-hidden="true" /> : null}</button> })}</div></section></RevealOnScroll>
-
-    <div className="learning-section-heading" id="training-ground"><div><h2>快速进入训练模块</h2><p>不受章节解锁限制，直接进入任意模块练习；进度同样计入航线。</p></div><span><AnimatedNumber value={completedModules} />/6 今日已探索</span></div>
-    <section className="learning-scenes" aria-label="英语学习模块">{MODULES.map((key, index) => { const meta = MODULE_META[key]; const mastery = radar?.[key] ?? 0; const scene = LEARNING_SCENES[index]; const Icon = SCENE_ICONS[key]; const available = isModuleAvailable(track, key); return <SpotlightCard key={key} as={available ? 'button' : 'div'} aria-disabled={available ? undefined : 'true'} className={`scene-card scene-${index + 1} ${available ? '' : 'scene-muted'}`}
-          style={{ '--scene-accent': meta.color } as CSSProperties} onClick={available ? () => go(key) : undefined}><ResponsiveSceneImage className="scene-visual" assetStem={scene.visual} sizes="(max-width: 640px) 100vw, (max-width: 900px) 50vw, 33vw" alt={`${scene.title}学习场景插画`} /><span className="scene-shade" /><span className="scene-index">0{index + 1}</span><span className="scene-icon" aria-hidden="true"><Icon size={19} /></span><span className="scene-copy"><small>{scene.eyebrow}</small><strong>{scene.title}</strong><em>{available ? scene.prompt : '此路线暂未开放'}</em></span><span className="scene-progress"><i style={{ width: `${mastery}%` }} /><small>{mastery}%</small></span><ArrowRight className="scene-arrow" size={18} /></SpotlightCard> })}</section>
-
-    <section className="return-strip"><div className="return-mark"><Trophy size={22} /></div><div><h2>{dueWords > 0 ? `${dueWords} 张记忆卡正在等你` : '今天的复习卡已经清空'}</h2><p>{dueWords > 0 ? '先复习即将遗忘的内容，新知识才会真正留下。' : '可以探索新场景，明天我们会按记忆节奏再次相遇。'}</p></div><button className="btn btn-ghost" onClick={() => go('vocab')}>{dueWords > 0 ? '开始复习' : '继续探索'} <ArrowRight size={16} /></button></section>
-
-    {mistakeCount > 0 && <section className="return-strip mistake-strip"><div className="return-mark"><ClipboardList size={22} /></div><div><h2>{mistakeCount} 道错题等你回看</h2><p>错因、正确答案和讲解都留在成长图谱里，同一题再答对会自动移出。</p></div><button className="btn btn-ghost" onClick={() => go('dashboard')}>去回看 <ArrowRight size={16} /></button></section>}
+    <CurriculumMap />
   </div>
 }

@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
-import { ArrowRight, ClipboardList, RotateCcw, Trash2 } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ArrowRight, ChevronDown, ClipboardList, RotateCcw, Trash2 } from 'lucide-react'
 import { useProgress } from '../../store/progressStore'
 import { useUI } from '../../store/gameStore'
-import { MODULE_META, type ModuleKey } from '../../types'
+import { LEARNING_TRACKS, MODULE_META, type MistakeRecord, type VocabMode } from '../../types'
+import { tracksForMistake } from '../../data/curriculum'
 import { ERROR_TAG_LABELS, type ErrorTag } from '../../engine/errorRouting'
 import { summarizeMistakes } from '../../engine/mistakes'
 
@@ -10,7 +11,9 @@ import { summarizeMistakes } from '../../engine/mistakes'
 const VISIBLE = 5
 
 const relativeDay = (ts: number, now: number): string => {
-  const days = Math.floor((now - ts) / 86400000)
+  // 按本地日期显示，避免跨午夜或夏令时把昨天的题标成今天。
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  const days = (day(new Date(now)) - day(new Date(ts))) / 86400000
   if (days <= 0) return '今天'
   if (days === 1) return '昨天'
   if (days < 7) return `${days} 天前`
@@ -18,38 +21,64 @@ const relativeDay = (ts: number, now: number): string => {
   return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-/**
- * 成长图谱里的错题回顾。
- *
- * 之前错因卡看完即焚：答错那一屏有讲解，题一过就再也找不到。
- * 这个卡片把记录读出来，按模块归组、按最近答错排序，点一条能直接回到对应模块重练。
- *
- * 交互取舍：不提供「一键清空」，因为错题是学习证据，误删的代价比多留几条高；
- * 单条删除只用于「我已经会了」的显式动作，且立刻从列表消失。
- */
-export default function MistakeReview() {
-  const progress = useProgress((state) => state.progress)
-  const clearMistake = useProgress((state) => state.clearMistake)
-  const go = useUI((state) => state.go)
-  const [expanded, setExpanded] = useState(false)
-  const now = Date.now()
+function retryMode(record: MistakeRecord): VocabMode {
+  if (record.tag === 'spelling') return 'spelling'
+  if (record.tag === 'listening-detail') return 'listening'
+  return 'meaning'
+}
 
-  const records = useMemo(() => progress?.mistakes ?? [], [progress?.mistakes])
+/** 首页错题本与学习数据中的回顾卡共享记录和重练行为。 */
+export default function MistakeReview() {
+  const progress = useProgress(state => state.progress)
+  const clearMistake = useProgress(state => state.clearMistake)
+  const go = useUI(state => state.go)
+  const track = useUI(state => state.track)
+  const switchPanel = useRef<HTMLDivElement>(null)
+  const switchTrigger = useRef<HTMLButtonElement | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [answerId, setAnswerId] = useState<string | null>(null)
+  const [switchId, setSwitchId] = useState<string | null>(null)
+  const title = useId()
+  const now = Date.now()
+  const records = useMemo(() => (progress?.mistakes ?? []).map(record => {
+    // 旧版选义题也可能标为拼写。用已保存的答案区分，保留原始备份。
+    if (record.module === 'vocab' && record.tag === 'spelling' && record.correctAnswer &&
+        record.correctAnswer.trim().toLowerCase() !== record.prompt.trim().toLowerCase()) {
+      return { ...record, tag: 'word-choice' as const }
+    }
+    return record
+  }), [progress?.mistakes])
   const summary = useMemo(() => summarizeMistakes(records), [records])
   const visible = expanded ? records : records.slice(0, VISIBLE)
+  const frequent = records.find(item => item.module === summary.byModule[0]?.module)
+  const pending = records.find(item => item.id === switchId)
+  const destination = pending && tracksForMistake(pending.module, pending.contentId)[0]
 
-  // 词汇错题能精确到词；其他模块把 contentId 交给对应组件，落回原题。
-  // 两者都不只是「进入模块」，否则错题回顾就退化成了一个普通导航按钮。
-  function reviewRecord(record: (typeof records)[number]) {
-    if (record.module === 'vocab') useUI.getState().reviewWord(record.contentId)
-    else useUI.getState().reviewMistake(record.module as ModuleKey, record.contentId)
+  useEffect(() => {
+    if (switchId) switchPanel.current?.querySelector('button')?.focus()
+  }, [switchId])
+
+  function cancelSwitch() {
+    setSwitchId(null)
+    switchTrigger.current?.focus()
+  }
+
+  function reviewRecord(record: MistakeRecord, trigger: HTMLButtonElement) {
+    const state = useUI.getState()
+    if (record.module === 'vocab') state.reviewWord(record.contentId, undefined, retryMode(record))
+    else if (tracksForMistake(record.module, record.contentId).includes(track)) state.reviewMistake(record.module, record.contentId)
+    else {
+      switchTrigger.current = trigger
+      if (record.id === switchId) switchPanel.current?.querySelector('button')?.focus()
+      else setSwitchId(record.id)
+    }
   }
 
   if (records.length === 0) {
     return (
-      <section className="card mistake-card" aria-labelledby="mistake-title">
-        <div className="card-title" id="mistake-title"><ClipboardList size={16} /> 错题回顾 <span className="chart-hint">答错会自动收进这里</span></div>
-        <p className="muted mistake-empty">还没有错题。答错的题会连同错因和正确答案一起留在这里，方便随时回看。</p>
+      <section className="card mistake-card" aria-labelledby={title}>
+        <div className="card-title" id={title}><ClipboardList size={16} /> 错题回顾 <span className="chart-hint">答错会自动收进这里</span></div>
+        <p className="muted mistake-empty">还没有错题。答错后可以在这里查看答案，也可以直接重练。</p>
         <div className="mistake-actions">
           <button className="btn btn-ghost" onClick={() => go('vocab')}>去练一轮 <ArrowRight size={15} /></button>
         </div>
@@ -58,27 +87,29 @@ export default function MistakeReview() {
   }
 
   return (
-    <section className="card mistake-card" aria-labelledby="mistake-title">
-      <div className="card-title" id="mistake-title">
+    <section className="card mistake-card" aria-labelledby={title}>
+      <div className="card-title" id={title}>
         <ClipboardList size={16} /> 错题回顾
         <span className="chart-hint">{summary.total} 条待回看</span>
       </div>
       <p className="muted mistake-intro">
-        同一题再答对会自动移出。错因分布：
+        点题目重练，答对后自动移出。
         {summary.topTags.map(({ tag, count }, index) => (
-          <span key={tag}>{index > 0 ? ' · ' : ''}{ERROR_TAG_LABELS[tag as ErrorTag] ?? '其他'} {count}</span>
+          <span key={tag}>{index > 0 ? ' · ' : ' '}{ERROR_TAG_LABELS[tag as ErrorTag] ?? '其他'} {count}</span>
         ))}
       </p>
       <ul className="mistake-list">
         {visible.map((record) => {
-          const meta = MODULE_META[record.module as ModuleKey]
+          const meta = MODULE_META[record.module]
+          const showing = answerId === record.id
+          const canReveal = !!(record.chosen || record.correctAnswer || record.explain)
           return (
             <li className="mistake-row" key={record.id}>
               <button
                 className="mistake-main"
-                onClick={() => reviewRecord(record)}
-                aria-label={`回到${meta.name.split('·')[0]}重练：${record.prompt}`}
+                onClick={event => reviewRecord(record, event.currentTarget)}
               >
+                <span className="sr-only">回到{meta.name.split('·')[0]}重练</span>
                 <span className="mistake-module" style={{ background: meta.color }} aria-hidden="true" />
                 <span className="mistake-copy">
                   <strong>{record.prompt}</strong>
@@ -88,27 +119,46 @@ export default function MistakeReview() {
                 </span>
                 <ArrowRight size={15} aria-hidden="true" />
               </button>
+              {canReveal && <button className="mistake-reveal" aria-expanded={showing}
+                aria-label={`${showing ? '收起答案' : '回看答案'} · ${record.prompt}`}
+                onClick={() => setAnswerId(showing ? null : record.id)}>
+                {showing ? '收起' : '答案'}<ChevronDown size={14} aria-hidden />
+              </button>}
               <button
                 className="mistake-dismiss"
-                onClick={() => void clearMistake(record.module as ModuleKey, record.contentId)}
+                onClick={() => void clearMistake(record.module, record.contentId)}
                 aria-label={`把「${record.prompt}」移出错题本`}
                 title="我已经会了"
               >
                 <Trash2 size={14} aria-hidden="true" />
               </button>
+              {showing && <dl className="mistake-answers">
+                {record.chosen && <><dt>上次作答</dt><dd>{record.chosen}</dd></>}
+                {record.correctAnswer && <><dt>正确答案</dt><dd>{record.correctAnswer}</dd></>}
+                {record.explain && <><dt>说明</dt><dd>{record.explain}</dd></>}
+              </dl>}
             </li>
           )
         })}
       </ul>
+      {pending && <div className="mistake-switch" role="status" ref={switchPanel}
+        onKeyDown={event => { if (event.key === 'Escape') cancelSwitch() }}>
+        <p>{destination ? `「${pending.prompt}」在其他路线中。切换后会保留学习记录。` : '当前版本没有收录这道题，可以回看已保存的答案。'}</p>
+        {destination && <button className="btn btn-primary" onClick={() => {
+          useUI.getState().setTrack(destination)
+          useUI.getState().reviewMistake(pending.module, pending.contentId)
+        }}>切换到{LEARNING_TRACKS[destination].label}并重练</button>}
+        <button className="btn btn-ghost" onClick={cancelSwitch}>取消</button>
+      </div>}
       <div className="mistake-actions">
         {records.length > VISIBLE && (
           <button className="btn btn-ghost" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
             {expanded ? '收起' : `查看全部 ${records.length} 条`}
           </button>
         )}
-        <button className="btn btn-ghost" onClick={() => go(summary.byModule[0]?.module ?? 'vocab')}>
-          <RotateCcw size={15} /> 去重练最多错的模块
-        </button>
+        {frequent && <button className="btn btn-ghost" onClick={event => reviewRecord(frequent, event.currentTarget)}>
+          <RotateCcw size={15} aria-hidden />重练{MODULE_META[frequent.module].name.split('·')[0]}错题
+        </button>}
       </div>
     </section>
   )

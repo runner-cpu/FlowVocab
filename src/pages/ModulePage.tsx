@@ -18,6 +18,8 @@ export default function ModulePage({ module }: { module: ModuleKey }) {
   const session = useProgress((s) => s.session)
   const go = useUI((s) => s.go)
   const track = useUI((s) => s.track)
+  const plan = useUI(s => s.vocabPlan)
+  const dueOnly = useUI(s => s.dueOnly)
   const meta = MODULE_META[module]
   const ModuleIcon = MODULE_ICONS[module]
   const available = isModuleAvailable(track, module)
@@ -32,7 +34,7 @@ export default function ModulePage({ module }: { module: ModuleKey }) {
 
   const render = () => {
     switch (module) {
-      case 'vocab': return <VocabGame />
+      case 'vocab': return <VocabGame roundSize={plan.size} mode={plan.mode} dueOnly={dueOnly} />
       case 'grammar': return <GrammarGame />
       case 'sentence': return <SentenceGame />
       case 'listening': return <ListeningGame />
@@ -41,13 +43,13 @@ export default function ModulePage({ module }: { module: ModuleKey }) {
     }
   }
 
-  if (!available) return <div className="module-shell"><div className="module-context"><button className="back-link" onClick={() => go('home')}>← 返回学习舱</button></div><div className="card" role="status"><h2>此模块尚未对当前路线开放</h2><p>切换学习路线后可进入相应训练。</p><button className="btn btn-primary" onClick={() => go('home')}>切换路线</button></div></div>
+  if (!available) return <div className="module-shell"><div className="module-context"><button className="back-link" onClick={() => go('home')}>← 返回学习舱</button></div><div className="card" role="status"><h1>此模块尚未对当前路线开放</h1><p>切换学习路线后可进入相应训练。</p><button className="btn btn-primary" onClick={() => go('home')}>切换路线</button></div></div>
   return <div className="module-shell">
     <div className="module-context">
-      <button className="back-link" onClick={() => go('home')}>← 返回航线地图</button>
-      <div className="module-context-title"><span><ModuleIcon size={18} aria-hidden /></span><div><strong>{meta.name}</strong><small>{LEARNING_TRACKS[track].shortLabel} · {TRACK_MODULE_FOCUS[track][module]} · 专注练习中</small></div></div>
+      <button className="back-link" onClick={() => go('home')}>← 返回学习舱</button>
+      <div className="module-context-title"><span><ModuleIcon size={18} aria-hidden /></span><div><h1>{meta.name}</h1><small>{dueOnly ? '到期复习 · 全部路线' : `${LEARNING_TRACKS[track].shortLabel} · ${TRACK_MODULE_FOCUS[track][module]}`}</small></div></div>
       <div className="module-context-stats"><span>本轮 {session.total} 题</span><span>正确率 {session.total ? Math.round(session.correct / session.total * 100) : 0}%</span></div>
     </div>
-    <ChapterShell module={module}>{render()}</ChapterShell>
+    <ChapterShell module={module} inlineSummary={module === 'vocab'}>{render()}</ChapterShell>
   </div>
 }

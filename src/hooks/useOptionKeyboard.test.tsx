@@ -10,6 +10,15 @@ function Harness(props: { enabled: boolean; count: number; onPick: (i: number) =
 afterEach(cleanup)
 
 describe('useOptionKeyboard', () => {
+  it('keeps the background inactive while a modal owns the keyboard', () => {
+    const onPick = vi.fn(), onConfirm = vi.fn()
+    render(<><Harness enabled count={4} onPick={onPick} onConfirm={onConfirm} /><section role="dialog" aria-modal="true" /></>)
+    fireEvent.keyDown(window, { key: '1' })
+    fireEvent.keyDown(window, { key: 'Enter' })
+    expect(onPick).not.toHaveBeenCalled()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
   it('picks options with number keys inside range', () => {
     const onPick = vi.fn()
     render(<Harness enabled count={4} onPick={onPick} />)

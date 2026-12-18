@@ -1,5 +1,11 @@
 import type { UserWord, Word } from '../types'
 
+/** 在开练时冻结题目顺序，保存答案和跨午夜均不会改变本轮队列。 */
+export function dueReviewIds(reviews: UserWord[], now: number, limit: number): string[] {
+  const due = reviews.filter(review => review.nextReview <= now).sort((a, b) => a.nextReview - b.nextReview)
+  return [...new Set(due.map(review => review.wordId))].slice(0, limit)
+}
+
 function shuffle<T>(items: T[], random: () => number): T[] {
   const result = [...items]
   for (let index = result.length - 1; index > 0; index -= 1) {

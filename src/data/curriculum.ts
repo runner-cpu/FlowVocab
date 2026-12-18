@@ -26,3 +26,12 @@ export function itemsForTrack<T extends { id: string }>(track: LearningTrack, mo
   const ids = TRACK_CURRICULUM[track].content[module]
   return ids ? items.filter(item => ids.includes(item.id)) : items
 }
+
+/** 错题可跨路线保存。语法按节点、阅读按章节查找支持原题的路线。 */
+export function tracksForMistake(module: ModuleKey, contentId: string): LearningTrack[] {
+  const group = module === 'grammar' ? contentId.split('#')[0] : module === 'reading' ? contentId.split(':')[0] : contentId
+  return (Object.keys(TRACK_CURRICULUM) as LearningTrack[]).filter(track => {
+    const curriculum = TRACK_CURRICULUM[track]
+    return curriculum.modules[module] && (module === 'vocab' || !!curriculum.content[module]?.includes(group))
+  })
+}

@@ -9,17 +9,18 @@ const generator = readFileSync(new URL('./build-service-worker.mjs', import.meta
 test('precaches the locally bundled fonts the app loads offline', () => {
   assert.match(generator, /woff2\?/)
 })
-function worker(workerSource = source) {
-  const handlers = {}, removed = [], opened = []
+function worker(workerSource = source, overrides = {}) {
+  const handlers = {}, removed = [], opened = [], activations = []
   const cache = { match: async () => new Response('cached'), put: async () => {}, addAll: async () => {} }
   const context = {
     URL, Response, Set,
-    self: { location: new URL('https://example.com/FlowVocab/sw.js'), registration: { scope: 'https://example.com/FlowVocab/' }, clients: { claim: async () => {} }, skipWaiting() {}, addEventListener: (name, callback) => { handlers[name] = callback } },
+    self: { location: new URL('https://example.com/FlowVocab/sw.js'), registration: { scope: 'https://example.com/FlowVocab/' }, clients: { claim: async () => {}, matchAll: async () => [] }, skipWaiting: async () => { activations.push('activated') }, addEventListener: (name, callback) => { handlers[name] = callback } },
     caches: { open: async name => { opened.push(name); return cache }, match: async () => undefined, keys: async () => ['flowvocab-shell-old:/FlowVocab/', 'flowvocab-shell-other:/other/', 'flowvocab-shell-v3-abcdef', 'flowvocab-runtime-flowvocab-shell-v3-abcdef'], delete: async name => { removed.push(name) } },
-    fetch: async () => new Response('fresh')
+    fetch: async () => new Response('fresh'),
+    ...overrides
   }
   vm.runInNewContext(workerSource, context)
-  return { handlers, removed, opened }
+  return { handlers, removed, opened, activations }
 }
 
 test('does not intercept other applications on the same GitHub Pages origin', () => {
@@ -59,16 +60,48 @@ test('keeps the freshly generated versioned caches during activation', async () 
   assert.ok(!removed.includes('flowvocab-runtime-flowvocab-shell-v3-current:/FlowVocab/'))
 })
 
-test('does not force an update into an open practice session', () => {
-  // 只有「没有练习中的页面」或用户点「立即更新」时才允许 skipWaiting；
-  // 无条件调用会让所有打开的练习页在下次导航时被换掉。
-  const installBlock = source.slice(source.indexOf("self.addEventListener('install'"), source.indexOf("self.addEventListener('message'"))
-  assert.match(installBlock, /#\/module\//, '安装阶段必须先检查是否有练习页')
-  assert.match(installBlock, /skipWaiting/)
-  assert.match(source, /addEventListener\('message'[\s\S]*SKIP_WAITING[\s\S]*skipWaiting/)
+test('waits for explicit activation even when the installing worker cannot see old clients', async () => {
+  // A window controlled by the previous worker may be absent from clients.matchAll().
+  const { handlers, activations } = worker()
+  let pending
+  const waitUntil = promise => { pending = promise }
+  handlers.install({ waitUntil })
+  await pending
+  assert.deepEqual(activations, [])
+  handlers.message({ data: { type: 'OTHER' }, waitUntil })
+  assert.deepEqual(activations, [])
+  handlers.message({ data: { type: 'SKIP_WAITING' }, waitUntil })
+  await pending
+  assert.deepEqual(activations, ['activated'])
 })
 
 test('serves navigations network-first so deployments are visible', () => {
   assert.match(source, /request\.mode === 'navigate'[\s\S]*networkFirst/)
   assert.doesNotMatch(source, /isStaticAsset = \(request, pathname\) => request\.mode === 'navigate'/)
+})
+
+test('reopens precached modules offline when module requests vary by Origin', async () => {
+  const url = 'https://example.com/FlowVocab/assets/entry.js'
+  const requests = []
+  const { handlers } = worker(source, {
+    caches: { open: async name => ({
+      match: async (request, options) => {
+        requests.push([name, request, options])
+        // Precache used a plain URL. A module request can include a different Origin header.
+        if (name.startsWith('flowvocab-shell-') && request.url === url && options?.ignoreVary) {
+          return new Response('app shell')
+        }
+      }
+    }) },
+    fetch: async () => { throw new Error('offline') }
+  })
+  async function load(asset) {
+    let pending
+    handlers.fetch({ request: new Request(asset, { headers: { Origin: 'https://example.com' } }), respondWith: value => { pending = value } })
+    return pending
+  }
+  assert.equal(await (await load(url)).text(), 'app shell')
+  assert.equal((await load(url + '?other')).status, 504)
+  const runtime = requests.find(([name]) => name.startsWith('flowvocab-runtime-'))
+  assert.ok(runtime && !runtime[2]?.ignoreVary, 'runtime responses must respect Vary')
 })

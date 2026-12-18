@@ -24,17 +24,19 @@ interface ChapterResultContextValue {
    * 例如语法练完 2 个节点后报 (4, 3)。章节壳只取各项的单调最大值：
    * 重复上报不会翻倍计分，较差的后续上报也不会覆盖已经拿到的好成绩。
    */
+  resetRun: () => void
+  stardust: number
   report: (answered: number, correct: number) => void
 }
 
-const ChapterResultContext = createContext<ChapterResultContextValue>({ report: () => {} })
+const ChapterResultContext = createContext<ChapterResultContextValue>({ report: () => {}, resetRun: () => {}, stardust: 0 })
 
 export function useChapterResult(): ChapterResultContextValue {
   return useContext(ChapterResultContext)
 }
 
 /** 关卡壳：为复用的训练模块提供章节进度、星级结算与下一关入口。 */
-export default function ChapterShell({ module, children }: { module: ModuleKey; children: ReactNode }) {
+export default function ChapterShell({ module, children, inlineSummary = false }: { module: ModuleKey; children: ReactNode; inlineSummary?: boolean }) {
   const track = useUI((state) => state.track)
   const go = useUI((state) => state.go)
   const progress = useProgress((state) => state.progress)
@@ -96,7 +98,7 @@ export default function ChapterShell({ module, children }: { module: ModuleKey; 
   const next = nextId ? views.find((entry) => entry.id === nextId) ?? null : null
   const scene = LEARNING_SCENES.find((entry) => entry.module === module)
 
-  return <ChapterResultContext.Provider value={{ report }}>
+  return <ChapterResultContext.Provider value={{ report, resetRun, stardust: result?.stardust ?? 0 }}>
     <div className="chapter-shell">
       <div className="chapter-strip">
         {scene ? <span className="chapter-strip-thumb"><ResponsiveSceneImage assetStem={scene.visual} sizes="72px" alt="" /></span> : null}
@@ -112,14 +114,14 @@ export default function ChapterShell({ module, children }: { module: ModuleKey; 
         </div>
       </div>
       {children}
-      {result && (
+      {result && !inlineSummary && (
         <section className="card chapter-summary" aria-label="关卡结算">
           <FlowGuide state={result.stars >= 3 ? 'level-up' : result.stars > 0 ? 'hit' : 'miss'} />
           <p className="mission-eyebrow">CHAPTER CLEAR</p>
           <h2 tabIndex={-1} ref={heading}>{result.stars > 0 ? '灯塔点亮' : '再试一次'}</h2>
           <p className="muted">完成 {result.total} 题 · 答对 {result.correct} 题</p>
           <StarRating className="chapter-summary-stars" count={result.stars} size={30} label={`本章结算：${result.stars} / 3 星`} />
-          <p className="chapter-dust">{result.stardust > 0 ? `获得星尘 +${result.stardust}` : '本章星尘已拿满，重玩不再重复掉落'}</p>
+          <p className="chapter-dust">{result.stardust > 0 ? `获得星尘 +${result.stardust}` : view.stars === MAX_STARS ? '本章星尘已拿满，重玩不再重复掉落' : '超过本章最好星级可获得更多星尘'}</p>
           <div className="chapter-strip-actions" style={{ justifyContent: 'center' }}>
             <button className="btn btn-ghost" onClick={resetRun}><RotateCcw size={15} /> 再来一轮</button>
             {next && <button className="btn btn-primary" onClick={() => go(next.module)}>前往下一站 <ArrowRight size={15} /></button>}

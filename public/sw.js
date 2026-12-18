@@ -10,21 +10,14 @@ const isStaticAsset = (request, pathname) => pathname.includes('/assets/') || pa
 const INDEX_URL = new URL('./index.html', self.location).href
 
 self.addEventListener('install', (event) => {
-  // Wait for existing tabs to close before replacing their hashed asset cache.
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE)).then(async () => {
-    // 没有正在练习的页面时直接接管：否则用户会一直停在 waiting，
-    // 刷新多少次都还是旧缓存里的 index.html。
-    // 练习页存在时保持等待，交给「立即更新」提示条或关闭标签页后再切换。
-    const windows = await self.clients.matchAll({ type: 'window' })
-    if (!windows.some((client) => client.url.includes('#/module/'))) await self.skipWaiting()
-  }))
+  // 安装中的 worker 不一定能看到上一版本控制的标签页，也不能依靠 URL 判断练习状态。
+  // 浏览器会自动激活首次安装的版本。后续版本等所有旧标签关闭或用户主动更新。
+  event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(PRECACHE)))
 })
 
 self.addEventListener('message', (event) => {
-  // 只有用户点「立即更新」才会跳过等待，避免练习到一半被强制刷新。
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting()
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting())
 })
-
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys().then((keys) => {
@@ -69,7 +62,9 @@ async function networkFirst(request) {
 async function cacheFirst(request) {
   const shell = await caches.open(SHELL_CACHE)
   const runtime = await caches.open(RUNTIME_CACHE)
-  const cached = await shell.match(request) || await runtime.match(request)
+  // 预缓存只含同源构建产物。模块请求可能携带预载时没有的 Origin，
+  // 服务器返回 Vary: Origin 时仍按完整 URL 匹配。运行时缓存保留默认匹配规则。
+  const cached = await shell.match(request, { ignoreVary: true }) || await runtime.match(request)
   if (cached) return cached
   try {
     const response = await fetch(request)

@@ -13,6 +13,11 @@ describe('vocabulary mission questions', () => {
       expect(question.options.filter(o => o.correct).map(o => o.text)).toEqual(['探索'])
     }
   })
+  it('deduplicates normalized meanings within the same part of speech', () => {
+    const duplicate = { ...pool[1], id: 'duplicate', meaning: ' 发现 ' }
+    const question = createVocabQuestion(word, [duplicate, ...pool], 'meaning', { random: () => 0 })
+    expect(new Set(question.options.map(option => option.text)).size).toBe(4)
+  })
   it('keeps the target and phonetic out of the listening prompt and choices', () => {
     const question = createVocabQuestion(word, pool, 'listening', { pronunciationSupported: true })
     expect(question.mode).toBe('listening')
@@ -46,6 +51,12 @@ describe('vocabulary mission questions', () => {
     expect(question.options.filter(option => !option.correct).map(option => option.text).sort()).toEqual(['noun one', 'noun three', 'noun two'])
     expect(new Set(question.options.map(option => option.text)).size).toBe(4)
     expect(question.options.filter(option => option.correct)).toHaveLength(1)
+  })
+  it('prefers nouns even when the published shards use full English POS tags', () => {
+    const target = { ...word, pos: 'noun' }
+    const others = ['verb', 'noun', 'noun', 'noun'].map((pos, i) => ({ ...target, id: String(i), pos, meaning: `choice ${i}` }))
+    const result = createVocabQuestion(target, others, 'meaning', { random: () => 0 })
+    expect(result.options.map(item => item.text)).not.toContain('choice 0')
   })
   it('does not invent distractors when the loaded ECDICT pool is sparse', () => {
     expect(createVocabQuestion(word, [word], 'meaning', { random: () => 0 }).options).toHaveLength(1)

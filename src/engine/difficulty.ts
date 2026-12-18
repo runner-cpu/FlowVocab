@@ -3,8 +3,8 @@ import type { DifficultyLevel, FeedbackEvent } from '../types'
 export const MAX_LEVEL = 4
 export const WINDOW_SIZE = 10
 
-export const DIFFICULTY_COLORS = ['#52C41A', '#3B82F6', '#9334E6', '#F4B400', '#EA4335']
-export const DIFFICULTY_NAMES = ['四级核心', '四级高频', '六级', '六级高频', '考研超纲']
+// 难度是训练表现档位，不能当作考试等级或能力认证。
+export const DIFFICULTY_NAMES = Array.from({ length: MAX_LEVEL + 1 }, (_, i) => `难度 ${i + 1}/${MAX_LEVEL + 1}`)
 
 export interface DifficultyState {
   level: DifficultyLevel

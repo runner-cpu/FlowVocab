@@ -120,3 +120,16 @@ test('keeps the practice shell on theme tokens instead of a hardcoded dark palet
   assert.match(css, /:root\[data-theme='dark'\] \.app-practice\s*\{/, '深色练习页必须由 data-theme 守卫')
 })
 
+
+test('preloads the same responsive harbor artwork and sizes as the home page', () => {
+  const html = read(join(root, 'index.html'))
+  const hint = html.match(/<link[^>]*rel="preload"[^>]*as="image"[^>]*>/)?.[0] ?? ''
+  assert.match(hint, /fetchpriority="high"/)
+  const sizes = read(join(srcRoot, 'pages/Home.tsx')).match(/assetStem="neon-harbor-quest"[^>]*sizes="([^"]+)"/)?.[1]
+  assert.ok(sizes)
+  assert.equal(hint.match(/imagesizes="([^"]+)"/)?.[1], sizes)
+  for (const width of [768, 1280]) {
+    const asset = `assets/neon-harbor-quest-${width}.webp`
+    assert.ok(hint.includes(`./${asset} ${width}w`) && statSync(join(root, 'public', asset)).size > 0)
+  }
+})

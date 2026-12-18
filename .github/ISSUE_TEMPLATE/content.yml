@@ -1,0 +1,52 @@
+name: 题目与讲解纠错
+description: 反馈单词、释义、例句、答案、分级或图卡问题。
+title: "[内容] "
+body:
+  - type: markdown
+    attributes:
+      value: '感谢帮忙校对。此处公开可见，只需提供题目相关的片段。请勿上传姓名、学校、录音、学习备份或整本教材。'
+  - type: dropdown
+    id: track
+    attributes:
+      label: 作答时的学习路线
+      options:
+        - 小学
+        - 初高中
+        - 高中
+        - 四六级
+        - 跨路线复习或不确定
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 练习模块
+      options:
+        - 词汇
+        - 语法
+        - 句子
+        - 听力
+        - 写作
+        - 阅读
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: 哪一道题？
+      description: 写出单词或题干、题型，知道题号也可以附上。若有多个合理答案，请写出选项文字，不要只报序号。
+      placeholder: '例：认词，题目是 …，两个选项分别是 … 和 …。'
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 当前答案或讲解哪里有问题？
+      placeholder: '例：系统只接受 …，但在这个句子中 … 也成立，因为 …。'
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建议改法与依据（选填）
+      description: 可以建议更清楚的题干、释义或例句，并附公开来源链接。请勿粘贴整段受版权保护的内容。

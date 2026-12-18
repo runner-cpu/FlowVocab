@@ -25,7 +25,8 @@ export interface ErrorCardProps {
  */
 export default function ErrorCard({ tag, word, chosen, correctAnswer, explain, onDismiss, className }: ErrorCardProps) {
   const baseId = useId()
-  const rule = ruleExplanation(tag, { word, chosen, correctAnswer })
+  // 答案对照在下方单独展示，提示不再重复整段释义。
+  const rule = ruleExplanation(tag, { word, chosen })
   const contrast = [word, chosen, correctAnswer]
     .map((candidate) => (candidate ? findContrastCard(candidate) : null))
     .find((found) => found !== null) ?? null

@@ -16,10 +16,11 @@ it('announces the current destination and labels icon-only sound controls', () =
   expect(screen.getByRole('button', { name: '关闭学习音效' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-it('opens learning settings from the single settings button', () => {
+it('opens learning settings from the single settings button', async () => {
   render(<TopBar />)
   fireEvent.click(screen.getByRole('button', { name: '设置' }))
-  expect(screen.getByRole('dialog', { name: '学习设置' })).toBeInTheDocument()
+  // 首次点击会动态导入设置模块，冷启动时等待实际内容而非加载占位。
+  expect(await screen.findByRole('dialog', { name: '学习设置' }, { timeout: 5000 })).toBeInTheDocument()
 })
 
 it('uses direct, task-oriented labels for the four primary destinations', () => {
@@ -32,7 +33,7 @@ it('uses direct, task-oriented labels for the four primary destinations', () => 
 })
 
 it('highlights exactly one navigation entry for every navigable page', () => {
-  const pages = ['home', 'dashboard', 'vocab', 'grammar', 'sentence', 'listening', 'writing', 'reading'] as const
+  const pages = ['home', 'dashboard', 'mistakes', 'vocab', 'grammar', 'sentence', 'listening', 'writing', 'reading'] as const
   for (const page of pages) {
     useUI.setState({ page })
     const { unmount } = render(<TopBar />)

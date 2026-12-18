@@ -33,13 +33,12 @@ export default function CurriculumMap() {
         <span className="chart-hint">点单元格切换路线并进入</span>
       </div>
       <p className="curriculum-map-lead">
-        四条学段路线共用同一套训练引擎，内容范围按课程大纲划开。数字表示「该路线开放的条目数 / 内容库总数」，
-        未开放的单元格说明该学段尚未涉及这类训练。
+        每格显示当前路线开放的数量和该模块总量。词汇按难度档统计，其他模块按各自的题组、节点或章节统计。
       </p>
 
       <div className="curriculum-matrix-scroll">
         <table className="curriculum-matrix">
-          <caption>{current.label}：开放 {scopes.filter((scope) => scope.available).length} 个模块，共 {scopes.reduce((sum, scope) => sum + scope.open, 0)} 个可练条目</caption>
+          <caption>{current.label}：开放 {scopes.filter((scope) => scope.available).length} 个模块</caption>
           <thead>
             <tr>
               <th scope="col">训练模块</th>
@@ -65,7 +64,7 @@ export default function CurriculumMap() {
                   if (!available || !scope) {
                     return (
                       <td key={item} className={isCurrent ? 'is-current' : undefined}>
-                        <span className="curriculum-cell is-closed" aria-label={`${LEARNING_TRACKS[item].label} 未开放 ${MODULE_META[module].name}，该学段暂未涉及这类训练`}><span aria-hidden="true">–</span><span className="sr-only">未开放</span></span>
+                        <span className="curriculum-cell is-closed" role="img" aria-label={`${LEARNING_TRACKS[item].label} 未开放 ${MODULE_META[module].name}，该学段暂未涉及这类训练`}><span aria-hidden="true">–</span><span className="sr-only">未开放</span></span>
                       </td>
                     )
                   }
@@ -75,12 +74,12 @@ export default function CurriculumMap() {
                       <button
                         type="button"
                         className={`curriculum-cell is-open ${full ? 'is-full' : ''}`}
-                        aria-label={`切换到${LEARNING_TRACKS[item].label}路线并进入${MODULE_META[module].name}，开放 ${scope.open} / ${scope.total} 个${scope.unit}`}
                         onClick={() => {
                           if (!isCurrent) setTrack(item)
                           go(module)
                         }}
                       >
+                        <span className="sr-only">切换到{LEARNING_TRACKS[item].label}路线并进入{MODULE_META[module].name}，按{scope.unit}计</span>
                         <strong>{scope.open}<span>/{scope.total}</span></strong>
                         <small>{full ? '全开放' : `开放 ${Math.round((scope.open / scope.total) * 100)}%`}</small>
                       </button>
@@ -101,7 +100,7 @@ export default function CurriculumMap() {
               <span className="curriculum-focus-module">{MODULE_META[scope.module].name.split('·')[0]}</span>
               {scope.available
                 ? <><span className="curriculum-focus-text">{scope.focus}</span><em>{scope.open} {scope.unit}</em></>
-                : <><span className="curriculum-focus-text">{scope.focus}</span><em>本路线未开放</em></>}
+                : <em>本路线未开放</em>}
             </li>
           ))}
         </ul>

@@ -35,9 +35,9 @@ test('turns the due review tile into a start button and leaves empty days inert'
     ]
   })
   render(<Dashboard />)
-  const dueTile = screen.getByRole('button', { name: /今日到期 1 个词，开始复习/ })
+  const dueTile = screen.getByRole('button', { name: /今日到期 1 个词 开始复习/ })
   fireEvent.click(dueTile)
-  expect(useUI.getState().page).toBe('vocab')
+  expect(useUI.getState()).toMatchObject({ page: 'vocab', dueOnly: true })
 
   cleanup()
   useUI.setState({ page: 'dashboard' })

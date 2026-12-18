@@ -68,6 +68,25 @@ it('fetches only requested word shards and caches only their levels', async () =
   expect(pools[2].map(item => item.id)).toEqual(['ecdict-2'])
   expect(pools[1]).toEqual([])
   expect((await db.wordBankMeta.get(1))?.loadedLevels).toEqual([0, 2])
+  const status = await bank.readWordBankStorageStatus()
+  expect(status).toMatchObject({ totalWords: 2, completeLevels: 2 })
+  expect(status.levels[0]).toMatchObject({ words: 1, expected: 1, complete: true })
+  expect(status.levels[1]).toMatchObject({ words: 0, expected: null, complete: false })
+  expect(requests).toEqual(['/data/words/manifest.json', '/data/words/level-0.json', '/data/words/level-2.json'])
+})
+
+it('does not report missing, stale or unverified inventory as complete and can recheck old imports', async () => {
+  const requests = serveShards()
+  await db.wordBank.bulkPut([word(0), word(1), word(2, { meaning: '' }), legacyWord])
+  await db.wordBankMeta.put({ ...storedMeta, loadedLevels: [0, 1, 2, 3], levelCounts: { 0: 2, 2: 1, 3: 1 } })
+  const status = await bank.readWordBankStorageStatus()
+  expect(status).toMatchObject({ totalWords: 2, completeLevels: 0 })
+  expect(requests).toEqual([])
+  expect(await db.wordBank.count()).toBe(4)
+  await bank.ensureWordBank()
+  expect((await bank.readWordBankStorageStatus()).completeLevels).toBe(5)
+  await db.wordBankMeta.update(1, { version: 2 })
+  expect((await bank.readWordBankStorageStatus()).completeLevels).toBe(0)
 })
 
 it('loads all levels through ensureWordBank and then serves them offline without refetching', async () => {

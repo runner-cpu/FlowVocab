@@ -40,12 +40,13 @@ export default function WorldMap({ chapters, onEnter }: { chapters: ChapterView[
             : chapter.subtitle
         const stateLabel = !chapter.available ? '当前路线未开放' : locked ? '未解锁' : `${chapter.stars} 星`
         return <li key={chapter.id} className={`map-node node-${chapter.status} ${chapter.order % 2 === 0 ? 'node-right' : 'node-left'}`}>
-          <button type="button" className="map-node-button" disabled={locked || !chapter.available} aria-current={chapter.status === 'current' ? 'step' : undefined} aria-label={`第 ${chapter.order} 站，${chapter.place}，${stateLabel}，${meta.desc}`} onClick={() => onEnter(chapter)}>
+          <button type="button" className="map-node-button" disabled={locked || !chapter.available} aria-current={chapter.status === 'current' ? 'step' : undefined} onClick={() => onEnter(chapter)}>
             <span className="map-node-visual">
               {chapter.available && scene ? <ResponsiveSceneImage assetStem={scene.visual} sizes="(max-width: 640px) 40vw, 180px" alt="" /> : null}
               <span className="map-node-mark" aria-hidden="true">{locked ? <Lock size={18} /> : <Star size={18} />}</span>
             </span>
             <span className="map-node-copy">
+              <span className="sr-only">第 {chapter.order} 站，{stateLabel}，{meta.desc}</span>
               <small>{String(chapter.order).padStart(2, '0')} · {chapter.place}</small>
               <strong>{chapter.title}</strong>
               <em>{description}</em>

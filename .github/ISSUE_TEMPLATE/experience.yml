@@ -1,0 +1,42 @@
+name: 使用问题与故障
+description: 反馈练习、进度保存、离线、显示或键盘操作问题。
+title: "[体验] "
+body:
+  - type: markdown
+    attributes:
+      value: '此处公开可见。请隐去个人信息，不要上传学习备份、浏览器存储内容或录音。出现进度问题时，请先保留本机数据，不要清空缓存。'
+  - type: input
+    id: environment
+    attributes:
+      label: 设备、系统和浏览器
+      placeholder: '例：手机，iOS，Safari，从主屏幕打开；或电脑，Windows，Chrome，窗口约 1280px 宽。'
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: 出现问题时的网络状态
+      options:
+        - 在线
+        - 离线
+        - 中途断网或刚恢复网络
+        - 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 从哪里开始？做了哪些操作？
+      placeholder: |
+        1. 打开在线版或本地构建，选择的路线是 …
+        2. 在 … 页面点击 … 或按下 …
+        3. 此时 …
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 实际发生了什么？原本期望怎样？
+      description: 若有提示，请附提示原文。可补充发生频率、是否使用读屏或放大等信息。
+    validations:
+      required: true

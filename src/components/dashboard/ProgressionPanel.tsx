@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useNow } from '../../hooks/useNow'
 import { Check, Gift, LockKeyhole, Trophy } from 'lucide-react'
 import { useProgress, emptyDaily } from '../../store/progressStore'
 import { ACHIEVEMENTS, deriveProfileProgress } from '../../store/progressModel'
@@ -21,15 +22,9 @@ export default function ProgressionPanel({ achievements = false }: { achievement
   const storedDaily = useProgress(s => s.daily)
   const words = useProgress(s => s.userWords)
   const claim = useProgress(s => s.claimDailyChest)
-  const [today, setToday] = useState(() => dayKey(Date.now()))
+  const today = dayKey(useNow())
   const [claiming, setClaiming] = useState(false)
   const [claimError, setClaimError] = useState<string | null>(null)
-  useEffect(() => {
-    const refresh = () => setToday(dayKey(Date.now()))
-    const timer = window.setInterval(refresh, 1000)
-    window.addEventListener('focus', refresh)
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
-  }, [])
   if (!profile || !planet) return null
   const daily = storedDaily?.date === today ? storedDaily : emptyDaily(today)
   const model = deriveProfileProgress(profile, daily, planet, words)
@@ -46,8 +41,29 @@ export default function ProgressionPanel({ achievements = false }: { achievement
       <p className="planet-stage-note">每积累 250 能量，星球进入一个新阶段。{model.planetLevel === 0 ? '下一站：微光初现。' : `当前：${PLANET_STAGES[model.planetLevel - 1]}。`}</p>
       <ol className="planet-stages" aria-label="星球十阶段">{PLANET_STAGES.map((stage, index) => <li key={stage} className={model.planetLevel >= index + 1 ? 'reached' : ''} aria-current={model.planetLevel === index + 1 ? 'step' : undefined}><span>{String(index + 1).padStart(2, '0')}</span>{stage}</li>)}</ol>
     </> : <div className="daily-quest-layout">
-      <ul className="daily-quests">{model.quests.map(quest => <li key={quest.id}><span className={`quest-check ${quest.complete ? 'complete' : ''}`} aria-label={quest.complete ? '已完成' : '未完成'}>{quest.complete ? <Check size={15} aria-hidden="true" /> : null}</span><span>{quest.title}<small>{Math.min(quest.value, quest.target)}/{quest.target}</small></span><strong>+{quest.rewardXp} XP{quest.claimed ? ' · 已获得' : ''}</strong></li>)}</ul>
-          <div className="daily-chest"><Gift size={26} aria-hidden="true" /><strong>每日补给 · 50 能量</strong><small>任务完成自动获得 XP，全部完成可领取宝箱。</small><button className="btn btn-ghost" disabled={model.chest !== 'available' || claiming} aria-label={`每日宝箱，${model.chest === 'claimed' ? '今日已领取' : model.chest === 'available' ? '领取 50 能量' : '完成三项任务后解锁'}`} onClick={async () => { setClaiming(true); setClaimError(null); try { await claim() } catch { setClaimError('宝箱领取失败，请检查本地存储后重试') } finally { setClaiming(false) } }}>{claiming ? '正在领取…' : model.chest === 'claimed' ? '今日已领取' : model.chest === 'available' ? '领取宝箱' : '完成任务解锁'}</button>{claimError && <p className="settings-message" role="alert">{claimError}</p>}</div>
+      <ul className="daily-quests">
+        {model.quests.map(quest => <li key={quest.id}>
+          <span className={`quest-check ${quest.complete ? 'complete' : ''}`}>
+            <span className="sr-only">{quest.complete ? '已完成' : '未完成'}</span>
+            {quest.complete && <Check size={15} aria-hidden="true" />}
+          </span>
+          <span>{quest.title}<small>{Math.min(quest.value, quest.target)}/{quest.target}</small></span>
+          <strong>+{quest.rewardXp} XP{quest.claimed ? ' · 已获得' : ''}</strong>
+        </li>)}
+      </ul>
+      <div className="daily-chest">
+        <Gift size={26} aria-hidden="true" /><strong>每日补给 · 50 能量</strong>
+        <small>任务完成自动获得 XP，全部完成可领取宝箱。</small>
+        <button className="btn btn-ghost" disabled={model.chest !== 'available' || claiming} onClick={async () => {
+          setClaiming(true)
+          setClaimError(null)
+          try { await claim() } catch { setClaimError('宝箱领取失败，请检查本地存储后重试') } finally { setClaiming(false) }
+        }}>
+          <span className="sr-only">每日宝箱，</span>
+          {claiming ? '正在领取…' : model.chest === 'claimed' ? '今日已领取' : model.chest === 'available' ? '领取宝箱' : '完成任务解锁'}
+        </button>
+        {claimError && <p className="settings-message" role="alert">{claimError}</p>}
+      </div>
     </div>}
   </section>
 }

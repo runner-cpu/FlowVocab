@@ -2,6 +2,16 @@ import Dexie, { type Table } from 'dexie'
 import type { UserProfile, UserWord, DailyStat, Session, Progress, Planet, Word } from '../types'
 import { normalizeSuccessfulReviews } from '../engine/forget'
 
+export interface WordBankMeta {
+  id: number
+  version: number
+  total: number
+  updatedAt: number
+  loadedLevels?: number[]
+  // 兼容旧版只写入档位、不记录各档数量的数据库。
+  levelCounts?: Partial<Record<Word['level'], number>>
+}
+
 class FlowVocabDB extends Dexie {
   userProfile!: Table<UserProfile, number>
   userWords!: Table<UserWord, string>
@@ -10,7 +20,7 @@ class FlowVocabDB extends Dexie {
   progress!: Table<Progress, number>
   planet!: Table<Planet, number>
   wordBank!: Table<Word, string>
-  wordBankMeta!: Table<{ id: number; version: number; total: number; updatedAt: number; loadedLevels?: number[] }, number>
+  wordBankMeta!: Table<WordBankMeta, number>
 
   constructor() {
     super('flowvocab-app')

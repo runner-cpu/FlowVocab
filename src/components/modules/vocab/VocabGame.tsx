@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, Volume2, X } from 'lucide-react'
 import { useProgress } from '../../../store/progressStore'
-import { ensureWordLevels, getWordPool, wordBankFallbackMessage } from '../../../store/wordBank'
+import { ensureWordLevels, getWordPool, reviewLevels, wordBankFallbackMessage } from '../../../store/wordBank'
 import { vocabLevelsForTrack } from '../../../data/curriculum'
 import { createVocabQuestion, hasPronunciation, isVocabAnswerCorrect, speakWord, vocabModeAt } from '../../../engine/vocabRound'
 import { levelFromXp } from '../../../engine/progression'
+import { ignoreQuizKey } from '../../../hooks/useOptionKeyboard'
 import { elapsedSince } from '../../../engine/sessionTiming'
-import { orderReviewCandidates } from '../../../engine/reviewQueue'
+import { dueReviewIds, orderReviewCandidates } from '../../../engine/reviewQueue'
 import { consumeRetry, reserveRetry } from '../../../engine/retrySlots'
 import { ACHIEVEMENTS } from '../../../store/progressModel'
-import { useUI } from '../../../store/gameStore'
+import { useUI, type VocabPlan } from '../../../store/gameStore'
 import type { VocabQuestion, Word, WordBankProgress } from '../../../types'
 import GameHud from '../../game/GameHud'
 import FlowGuide, { type GuideState } from '../../game/FlowGuide'
@@ -19,14 +20,22 @@ import { useChapterResult } from '../../game/ChapterShell'
 import ErrorCard from '../../game/ErrorCard'
 import WordPicture from '../../ui/WordPicture'
 import { wordPictureFor } from '../../../data/wordPictures'
+import { PICTURE_MEANINGS, pictureLesson, picturePool } from '../../../data/pictureLessons'
 import { inferErrorTag } from '../../../engine/errorRouting'
 import { formatMeaning } from '../../../engine/meaning'
 import '../../game/VocabMission.css'
 
-interface VocabGameProps { words?: Word[]; roundSize?: number; random?: () => number; loadLevels?: typeof ensureWordLevels }
+interface VocabGameProps {
+  words?: Word[]
+  roundSize?: number
+  mode?: VocabPlan['mode']
+  dueOnly?: boolean
+  random?: () => number
+  loadLevels?: typeof ensureWordLevels
+}
 const MODE_NAMES = { meaning: '释义导航', listening: '听音寻踪', spelling: '拼写补给' }
 
-export default function VocabGame({ words, roundSize = 30, random = Math.random, loadLevels = ensureWordLevels }: VocabGameProps = {}) {
+export default function VocabGame({ words, roundSize = 30, mode = 'mixed', dueOnly = false, random = Math.random, loadLevels = ensureWordLevels }: VocabGameProps = {}) {
   const userWords = useProgress(s => s.userWords)
   const combo = useProgress(s => s.combo)
   const profile = useProgress(s => s.profile)
@@ -34,7 +43,12 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
   const track = useUI(s => s.track)
   const reviewWordId = useUI(s => s.reviewWordId)
   const reviewWordLevel = useUI(s => s.reviewWordLevel)
-  const target = Math.max(1, Math.floor(roundSize))
+  const reviewWordMode = useUI(s => s.reviewWordMode)
+  const limit = Math.max(1, Math.floor(roundSize))
+  const dueQueue = useRef<Word[]>([])
+  const reviewPool = useRef<Word[]>([])
+  const [target, setTarget] = useState(limit)
+  const [cleared, setCleared] = useState(false)
   const [question, setQuestion] = useState<VocabQuestion | null>(null)
   const [index, setIndex] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
@@ -68,31 +82,48 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
   const randomSource = useRef(random)
   const baseline = useRef({ xp: profile?.totalXp ?? 0, achievements: profile?.unlockedAchievements ?? [], claims: profile?.claimedQuestDates ?? [] })
 
-  function loadQuestion(nextIndex: number) {
+  function pickWord(nextIndex: number, pool: Word[]) {
+    if (dueOnly) return dueQueue.current[nextIndex]
     const state = useProgress.getState()
-    const allowedLevels = vocabLevelsForTrack(track, state.difficulty.level, reviewWordLevel)
-    const pool = words ?? allowedLevels.flatMap((level) => loadedPools.current?.[level] ?? getWordPool(level))
-    // 小学路线优先出带插画的词：图是这一学段的主要记忆锚点，
-    // 若混在 1000+ 个四六级词里随机抽，插画会被稀释到几乎看不到。
-    const picturePool = track === 'primary' ? pool.filter(word => wordPictureFor(word.word)) : []
-    const usePicturePool = picturePool.length >= target
-    const requestedWord = reviewWordId ? pool.find(word => word.id === reviewWordId || word.word === reviewWordId) ?? null : null
-    const sourcePool = usePicturePool
-      ? (requestedWord && !picturePool.includes(requestedWord) ? [...picturePool, requestedWord] : picturePool)
-      : pool
-    if (!sourcePool.length) { setEmpty(true); return }
-    const reservedWordIds = new Set(requeueAt.current.values())
-    const available = sourcePool.filter(word => !reservedWordIds.has(word.id))
-    const fresh = available.filter(word => !used.current.has(word.id))
     const requestedWordId = nextIndex === 0 ? reviewWordId : null
+    if (!pool.length || (requestedWordId && !pool.some(word => word.id === requestedWordId || word.word === requestedWordId))) return
+    const reservedWordIds = new Set(requeueAt.current.values())
+    const available = pool.filter(word => !reservedWordIds.has(word.id))
+    const fresh = available.filter(word => !used.current.has(word.id))
     const candidates = orderReviewCandidates(fresh.length ? fresh : available.length ? available : pool, state.userWords, Date.now(), randomSource.current, requestedWordId)
     const consumed = consumeRetry(requeueAt.current, nextIndex)
     const requeuedWord = consumed.wordId
-    const word = requeuedWord ? sourcePool.find((candidate) => candidate.id === requeuedWord) ?? candidates[0] : candidates[0]
+    const word = requeuedWord ? pool.find((candidate) => candidate.id === requeuedWord) ?? candidates[0] : candidates[0]
     requeueAt.current = consumed.slots
     if (requestedWordId && word && (word.id === requestedWordId || word.word === requestedWordId)) useUI.getState().consumeReviewWord()
     used.current.add(word.id)
-    setQuestion(createVocabQuestion(word, pool, vocabModeAt(nextIndex, word, hasPronunciation()), { random: randomSource.current, number: nextIndex + 1 }))
+    return word
+  }
+
+  function loadQuestion(nextIndex: number) {
+    const levels = vocabLevelsForTrack(track, useProgress.getState().difficulty.level, reviewWordLevel)
+    const useReviewPool = dueOnly || (nextIndex === 0 && !!reviewWordId)
+    const pool = useReviewPool ? reviewPool.current : words ?? levels.flatMap(level => loadedPools.current?.[level] ?? getWordPool(level))
+    // 普通小学练习只从配有图卡教案的词中出题，干扰项也使用同一组简明释义。
+    // 主动从错题或跨路线复习进入时仍须保留用户选中的原词。
+    const choices = track === 'primary' ? picturePool(pool) : pool
+    const selected = pickWord(nextIndex, useReviewPool ? pool : choices)
+    const word = useReviewPool && selected && track === 'primary' ? pictureLesson(selected) ?? selected : selected
+    if (!word) {
+      if (reviewWordId) setLoadError('未找到指定的词条，请联网后重新加载词库。')
+      else if (track === 'primary') setLoadError('本机缺少小学图卡词条，请联网后重试加载第 1 档词库。')
+      setQuestion(null)
+      setEmpty(true)
+      return
+    }
+    if (!dueOnly && useReviewPool && track === 'primary' && !choices.length) setTarget(1)
+    const retryMode = !dueOnly && nextIndex === 0 && reviewWordId ? reviewWordMode : null
+    const requested = retryMode ?? (mode === 'mixed' ? vocabModeAt(nextIndex, word, hasPronunciation()) : mode)
+    setQuestion(createVocabQuestion(word, choices, requested, {
+      random: randomSource.current,
+      number: nextIndex + 1,
+      fallbackMeanings: track === 'primary' ? PICTURE_MEANINGS : undefined,
+    }))
     setIndex(nextIndex)
     setPicked(null)
     setSpelling('')
@@ -117,6 +148,11 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
     setResult(null)
     setStats({ total: 0, correct: 0, maxCombo: 0 })
     setEmpty(false)
+    setCleared(false)
+    setTarget(limit)
+    setFallback('')
+    dueQueue.current = []
+    reviewPool.current = []
     setLoadError('')
     setSpeechMessage('')
     hintUsed.current = false
@@ -127,22 +163,52 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
     pending.current = null
     loadedPools.current = null
     baseline.current = { xp: currentProfile?.totalXp ?? 0, achievements: currentProfile?.unlockedAchievements ?? [], claims: currentProfile?.claimedQuestDates ?? [] }
-    const adaptiveLevel = useProgress.getState().difficulty.level
-    const reviewLevel = reviewWordLevel ?? (reviewWordId ? ([0, 1, 2, 3, 4] as const).flatMap(getWordPool).find(word => word.id === reviewWordId || word.word === reviewWordId)?.level : undefined)
-    const levels = vocabLevelsForTrack(track, adaptiveLevel, reviewLevel)
-    const ready = words ? Promise.resolve(null) : loadLevels(levels, progress => { if (active) setBank(progress) })
-    ready.then((loaded) => {
-      if (!active) return
-      loadedPools.current = loaded
-      setFallback(words ? '' : wordBankFallbackMessage())
+    const state = useProgress.getState()
+    const dueIds = dueOnly ? dueReviewIds(state.userWords, Date.now(), limit) : []
+    async function prepare() {
+      if (dueOnly && !dueIds.length) {
+        setCleared(true)
+        return
+      }
+      if (!words) {
+        const levels = vocabLevelsForTrack(track, state.difficulty.level, reviewWordLevel)
+        let required = levels
+        if (dueOnly) required = await reviewLevels(dueIds)
+        else if (reviewWordId && reviewWordLevel === null) {
+          const extra = await reviewLevels([reviewWordId])
+          required = [...new Set([...levels, ...extra])]
+        }
+        if (!active) return
+        const loaded = await loadLevels(required, progress => { if (active) setBank(progress) })
+        if (!active) return
+        loadedPools.current = loaded
+        setFallback(wordBankFallbackMessage())
+      }
+      if (dueOnly || reviewWordId) {
+        const pool = words ?? Object.values(loadedPools.current ?? {}).flat()
+        reviewPool.current = pool
+        if (dueOnly) {
+          const byId = new Map(pool.map(word => [word.id, word]))
+          const queue = dueIds.flatMap(id => byId.get(id) ?? [])
+          if (!queue.length) {
+            setEmpty(true)
+            setLoadError('本轮到期词暂未缓存，请联网重新加载。复习记录已保留。')
+            return
+          }
+          if (queue.length < dueIds.length) setFallback(`本轮有 ${dueIds.length - queue.length} 个到期词未缓存，联网后可继续复习。`)
+          dueQueue.current = queue
+          setTarget(queue.length)
+        }
+      }
       loadQuestion(0)
-    }).catch(() => {
+    }
+    void prepare().catch(() => {
       if (active) { setEmpty(true); setLoadError('词库暂时无法加载，请检查网络后重试。已保存的学习记录不会丢失。') }
     })
     return () => { active = false; if (hasPronunciation()) window.speechSynthesis.cancel() }
     // The mission owns its initial pool; later questions read the latest difficulty.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words, track, loadAttempt])
+  }, [words, track, loadAttempt, dueOnly, limit, mode])
 
   useEffect(() => {
     locked.current = false
@@ -171,9 +237,9 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
     setPicked(value)
     // 答错时叠加一层离线错因路由（规则引擎，无需网络）。
     const correctAnswer = question.mode === 'spelling' ? question.word.word : question.options.find(option => option.correct)?.text
-    const tag = inferErrorTag({ module: 'vocab', mode: question.mode, word: question.word.word, chosen: value, correctAnswer })
+    const tag = inferErrorTag({ module: 'vocab', mode: question.mode, word: question.word.word, options: question.options, chosen: value, correctAnswer })
     setWrongAnswer(correct ? null : { tag, chosen: value })
-    if (!correct && !requeued.current.has(question.word.id)) {
+    if (!dueOnly && !correct && !requeued.current.has(question.word.id)) {
       requeued.current.add(question.word.id)
       requeueAt.current = reserveRetry(requeueAt.current, index, target, question.word.id, randomSource.current)
     }
@@ -190,7 +256,7 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
         chosen: value,
         correctAnswer,
         tag,
-        explain: question.word.phrases?.[0]?.translation
+        explain: question.word.exampleCn || undefined
       }
     })
   }
@@ -202,18 +268,19 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
       const current = useProgress.getState().profile
       const rewards = ACHIEVEMENTS.filter(item => current?.unlockedAchievements.includes(item.id) && !baseline.current.achievements.includes(item.id)).map(item => item.title as string)
       if ((current?.claimedQuestDates ?? []).some(claim => claim.includes(':') && !baseline.current.claims.includes(claim))) rewards.push('每日任务 XP 奖励')
-      if (levelFromXp(current?.totalXp ?? 0) > levelFromXp(baseline.current.xp)) rewards.push('探索者等级提升')
-      setResult({ ...stats, xp: (current?.totalXp ?? 0) - baseline.current.xp, rewards })
+      const leveledUp = levelFromXp(current?.totalXp ?? 0) > levelFromXp(baseline.current.xp)
+      if (leveledUp) rewards.push('探索者等级提升')
+      setResult({ ...stats, leveledUp, xp: (current?.totalXp ?? 0) - baseline.current.xp, rewards })
       // 章节结算：stats 已包含最后一题。
       chapterResult.report(stats.total, stats.correct)
     } else loadQuestion(index + 1)
   }
 
-  useEffect(() => {
+  // 与「下一站」按钮的 enabled 状态同步提交，防止快速按 Enter 时读到上一帧的保存状态。
+  useLayoutEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || result || !question) return
+      if (result || !question || ignoreQuizKey(event)) return
       const element = event.target instanceof HTMLElement ? event.target : null
-      if (element?.matches('input, textarea, select, [contenteditable="true"]')) return
       if (event.key === 'Enter' && persisted) {
         // Leave native activation intact for the pronunciation/hint/navigation buttons.
         if (element?.closest('button') && element !== continueButton.current) return
@@ -236,27 +303,25 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
     await state.finishSession()
     await state.startSession('vocab')
     if (useProgress.getState().saveError) { setRestarting(false); return }
-    const current = useProgress.getState().profile
-    baseline.current = { xp: current?.totalXp ?? 0, achievements: current?.unlockedAchievements ?? [], claims: current?.claimedQuestDates ?? [] }
-    used.current.clear()
-    requeued.current.clear()
-    requeueAt.current.clear()
-    setStats({ total: 0, correct: 0, maxCombo: 0 })
-    setResult(null)
-    loadQuestion(0)
+    chapterResult.resetRun()
+    setLoadAttempt(attempt => attempt + 1)
     setRestarting(false)
+  }
+
+  function revealWord() {
+    if (!question || question.mode !== 'listening' || locked.current) return
+    setQuestion({ ...question, mode: 'meaning', prompt: question.word.word })
   }
 
   function pronounce() {
     if (!question || speakWord(question.word.word, profile?.settings.voiceRate)) return
-    setSpeechMessage('浏览器暂不支持发音，听音题已自动改为释义题。')
-    if (question.mode === 'listening') {
-      const levelPool = words ?? getWordPool(useProgress.getState().difficulty.level)
-      const pool = levelPool.length ? levelPool : ([0, 1, 2, 3, 4] as const).flatMap(getWordPool)
-      setQuestion(createVocabQuestion(question.word, pool, 'meaning', { random: randomSource.current, number: index + 1 }))
-    }
+    setSpeechMessage(question.mode === 'listening' ? '浏览器暂不支持发音，听音题已自动改为释义题。' : '浏览器暂不支持发音。')
+    revealWord()
   }
 
+  const goHome = () => useUI.getState().go('home')
+  const done = dueOnly && result && !userWords.some(word => word.nextReview <= Date.now())
+  const nextReview = question && persisted ? userWords.find(word => word.wordId === question.word.id)?.nextReview : null
   const percent = bank.total ? Math.min(100, Math.floor(bank.loaded / bank.total * 100)) : 0
   const answered = picked !== null
   // 小学路线以「图像认词」为主：题面优先给插画，词形留在下方辅助。
@@ -266,40 +331,44 @@ export default function VocabGame({ words, roundSize = 30, random = Math.random,
   return <div className="quiz-panel vocab-mission">
     <GameHud module="vocab" />
     {saveError && <div className="bank-fallback" role="alert"><p>{saveError}</p><button className="btn btn-ghost" onClick={() => void useProgress.getState().retrySave()}>重试保存</button></div>}
-    {result ? <RoundSummary result={result} onRestart={() => void restart()} busy={restarting || !!saveError} /> : !question ? <div className="card bank-progress" role="status">
+    {cleared ? <div className="card bank-progress" role="status">
+      <h2>暂时没有到期的词</h2><button className="btn btn-primary" onClick={goHome}>返回学习舱</button>
+    </div> : result ? <RoundSummary result={result} onRestart={done ? goHome : () => void restart()}
+      restartLabel={done ? '返回学习舱' : dueOnly ? '继续复习到期词' : undefined} busy={restarting || !!saveError} /> : !question ? <div className="card bank-progress" role="status">
       <h2>{empty ? '暂时没有可用词汇' : '正在准备词汇航程'}</h2>
       {empty && <><p role="alert">{loadError || fallback || '当前路线的词库未缓存，请联网后重试。'}</p><button className="btn btn-primary mt14" onClick={() => setLoadAttempt(attempt => attempt + 1)}>重试加载词库</button></>}
-      {!empty && <><p>{bank.phase === 'import' ? '正在保存离线词库' : '正在下载词库'} · {bank.total ? percent + '%' : '等待文件信息'}</p><progress aria-label="词库准备进度" max={100} value={percent} /><p>已导入 {bank.phase === 'import' || bank.phase === 'ready' ? bank.loaded.toLocaleString() : 0} 个词</p><p className="muted">{bank.total ? '首次导入完成后即可离线学习。' : '下载大小未知，完成后将显示分批导入进度。网络不可用时仅能使用已缓存的 ECDICT 词库。'}</p></>}
+      {!empty && <><p>{bank.phase === 'import' ? '正在保存离线词库' : '正在下载词库'} · {bank.total ? percent + '%' : '等待文件信息'}</p><progress aria-label="词库准备进度" max={100} value={percent} /><p>已导入 {bank.phase === 'import' || bank.phase === 'ready' ? bank.loaded.toLocaleString() : 0} 个词</p><p className="muted">{bank.total ? '页面缓存完成后，可离线练习已保存的词。' : '下载大小未知，完成后将显示分批导入进度。网络不可用时仅能使用已缓存的 ECDICT 词库。'}</p></>}
     </div> : <>
       {fallback && <p className="bank-fallback" role="status">{fallback}</p>}
-      <ol className="mission-route" aria-label={target + ' 站航线'}>{Array.from({ length: target }, (_, stop) => <li key={stop} className={(stop < index || (stop === index && persisted) ? 'reached ' : '') + ((stop + 1) % 10 === 0 ? 'boss-stop' : '')} aria-label={'第 ' + (stop + 1) + ' 站' + ((stop + 1) % 10 === 0 ? '，首领关' : '')} aria-current={stop === index ? 'step' : undefined}>{(stop + 1) % 10 === 0 && <span>{stop + 1}</span>}</li>)}</ol>
-      <div className="mission-route-caption"><span>第 {index + 1} / {target} 站</span><span>每 10 站 · 首领挑战</span></div>
+      <ol className="mission-route" style={{ '--stops': target, '--mobile-stops': target > 15 ? Math.ceil(target / 2) : target } as CSSProperties} aria-label={target + ' 站航线'}>{Array.from({ length: target }, (_, stop) => <li key={stop} className={(stop < index || (stop === index && persisted) ? 'reached ' : '') + ((stop + 1) % 10 === 0 ? 'boss-stop' : '')} aria-label={'第 ' + (stop + 1) + ' 站' + ((stop + 1) % 10 === 0 ? '，首领关' : '')} aria-current={stop === index ? 'step' : undefined}>{(stop + 1) % 10 === 0 && <span>{stop + 1}</span>}</li>)}</ol>
+      <div className="mission-route-caption"><span>第 {index + 1} / {target} 站</span>{dueOnly ? <span>到期复习 · 每词一次</span> : target >= 10 && <span>每 10 站 · 首领挑战</span>}</div>
       <section className={'card mission-card' + (question.boss ? ' is-boss' : '') + (showPicture ? ' has-picture' : '')}>
         <FlowGuide state={guide} />
         <div className="mission-topline"><span className="mission-eyebrow">{MODE_NAMES[question.mode]}</span>{question.boss && <span className="mission-boss">BOSS · 第 {index + 1} 站首领挑战</span>}</div>
         {showPicture && pictureStem
           ? <div className="word-stage has-art">
-            <figure className="word-picture-card"><WordPicture assetStem={pictureStem} alt={`${question.word.word} 的插画`} /><figcaption>{question.mode === 'meaning' || answered ? `看图认词 · ${question.word.word}` : '看图回想'}</figcaption></figure>
+            <figure className="word-picture-card"><WordPicture assetStem={pictureStem} alt={question.mode === 'spelling' && !answered ? question.prompt : `${question.word.word} 的插画`} /><figcaption>{question.mode === 'meaning' || answered ? `看图认词 · ${question.word.word}` : '看图回想'}</figcaption></figure>
             <div className="word-display">
               <h2 ref={heading} tabIndex={-1}>{question.prompt}</h2>
               {question.mode === 'meaning' && <><div className="w-phonetic">{question.word.phonetic}</div><div className="w-pos">{question.word.pos}</div></>}
-              <button className="btn btn-ghost mission-pronounce" aria-label="播放单词发音" onClick={pronounce}><Volume2 size={17} aria-hidden="true" />{question.mode === 'listening' ? '听发音' : '单词发音'}</button>
+              <button className="btn btn-ghost mission-pronounce" aria-label={question.mode === 'listening' ? '听发音' : '播放单词发音'} onClick={pronounce}><Volume2 size={17} aria-hidden="true" />{question.mode === 'listening' ? '听发音' : '单词发音'}</button>
               {speechMessage && <p className="muted" role="status">{speechMessage}</p>}
             </div>
           </div>
           : <div className="word-display">
             <h2 ref={heading} tabIndex={-1}>{question.prompt}</h2>
             {question.mode === 'meaning' && <><div className="w-phonetic">{question.word.phonetic}</div><div className="w-pos">{question.word.pos}</div></>}
-            <button className="btn btn-ghost mission-pronounce" aria-label="播放单词发音" onClick={pronounce}><Volume2 size={17} aria-hidden="true" />{question.mode === 'listening' ? '听发音' : '单词发音'}</button>
+            <button className="btn btn-ghost mission-pronounce" aria-label={question.mode === 'listening' ? '听发音' : '播放单词发音'} onClick={pronounce}><Volume2 size={17} aria-hidden="true" />{question.mode === 'listening' ? '听发音' : '单词发音'}</button>
             {speechMessage && <p className="muted" role="status">{speechMessage}</p>}
           </div>}
+        {question.mode === 'listening' && !answered && <button type="button" className="btn btn-ghost" onClick={revealWord}>听不到？改看单词</button>}
         {question.mode === 'spelling' ? <form className="spelling-form" onSubmit={event => { event.preventDefault(); submit(spelling) }}>
           <label htmlFor="vocab-spelling">输入对应的英文单词</label><input ref={spellingInput} id="vocab-spelling" value={spelling} onChange={event => setSpelling(event.target.value)} disabled={answered || !!saveError} autoComplete="off" autoCapitalize="none" spellCheck={false} /><button className="btn btn-primary" disabled={answered || !!saveError || !spelling.trim()}>提交拼写</button>
-        </form> : <div className="options" role="group" aria-label="答案选项">{question.options.map((option, i) => <button key={option.text} className={'option' + (answered && option.correct ? ' correct' : answered && picked === option.text ? ' wrong' : '')} disabled={answered || !!saveError} onClick={() => submit(option.text)}><kbd aria-hidden="true">{i + 1}</kbd><span>{option.text}</span>{answered && option.correct && <span aria-label="正确答案"><Check size={15} aria-hidden /></span>}{answered && !option.correct && picked === option.text && <span aria-label="本次答错"><X size={15} aria-hidden /></span>}</button>)}</div>}
+        </form> : <div className="options" role="group" aria-label="答案选项">{question.options.map((option, i) => <button key={option.text} className={'option' + (answered && option.correct ? ' correct' : answered && picked === option.text ? ' wrong' : '')} disabled={answered || !!saveError} onClick={() => submit(option.text)}><kbd aria-hidden="true">{i + 1}</kbd><span>{option.text}</span>{answered && option.correct && <span role="img" aria-label="正确答案"><Check size={15} aria-hidden /></span>}{answered && !option.correct && picked === option.text && <span role="img" aria-label="本次答错"><X size={15} aria-hidden /></span>}</button>)}</div>}
         <AnswerHint key={index + ':' + question.word.id} question={question} disabled={answered} onUse={() => { hintUsed.current = true }} />
-        {answered && <div className="mission-feedback" role="status"><strong>{isVocabAnswerCorrect(question, picked!) ? '回答正确' : '记住这条新线索'} · {question.word.word}</strong><p>{formatMeaning(question.word.meaning)}</p>{question.word.example && <p lang="en">{question.word.example}</p>}{question.word.exampleCn && <p className="muted">{question.word.exampleCn}</p>}{!question.word.example && <p className="muted">这个词暂未收录例句，可以先记住释义与搭配。</p>}</div>}
-        {answered && wrongAnswer && <ErrorCard tag={wrongAnswer.tag} word={question.word.word} chosen={wrongAnswer.chosen} correctAnswer={question.mode === 'spelling' ? question.word.word : question.options.find(option => option.correct)?.text} explain={question.word.phrases?.[0]?.translation} />}
-        <div className="mission-actions"><small>{question.mode === 'spelling' ? 'Enter 提交拼写' : '数字键 1–4 选择答案'} · 答题后 Enter 继续</small>{answered && <button ref={continueButton} className="btn btn-primary" disabled={!persisted || !!saveError} onClick={advance}>{index + 1 >= target ? '查看战报' : '下一站'}{!persisted ? ' · 等待保存' : ' →'}</button>}</div>
+        {answered && <div className="mission-feedback" role="status"><strong>{isVocabAnswerCorrect(question, picked!) ? '回答正确' : '记住这条新线索'} · {question.word.word}</strong><p>{formatMeaning(question.word.meaning)}</p>{question.word.phrases?.map(({ phrase, translation }) => <p key={phrase}><span lang="en">{phrase}</span> · {translation}</p>)}{question.word.example && <p lang="en">{question.word.example}</p>}{question.word.exampleCn && <p className="muted">{question.word.exampleCn}</p>}{!question.word.example && <p className="muted">这个词暂未收录例句，可以先记住释义。</p>}{nextReview && <p className="muted">下次复习 · {new Date(nextReview).toLocaleString('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</p>}</div>}
+        {answered && wrongAnswer && <ErrorCard tag={wrongAnswer.tag} word={question.word.word} chosen={wrongAnswer.chosen} correctAnswer={question.mode === 'spelling' ? question.word.word : question.options.find(option => option.correct)?.text} />}
+        <div className="mission-actions"><small>{question.mode === 'spelling' ? 'Enter 提交拼写' : `数字键 1${question.options.length > 1 ? `–${question.options.length}` : ''} 选择答案`} · 答题后 Enter 继续</small>{answered && <button ref={continueButton} className="btn btn-primary" disabled={!persisted || !!saveError} onClick={advance}>{index + 1 >= target ? '查看战报' : '下一站'}{!persisted ? ' · 等待保存' : ' →'}</button>}</div>
       </section>
     </>}
   </div>

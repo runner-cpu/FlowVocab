@@ -20,9 +20,11 @@ describe('content validation', () => {
   })
 
   it.each([
-    ['adv. 绐佺劧鍦癭', 'adv'],
-    ['vt. 鍚告敹', 'verb'],
-    ['n. 婊ョ敤\nvt. 婊ョ敤', 'noun'],
+    ['adv. 突然地', 'adv'],
+    ['vt. 吸收', 'verb'],
+    ['n. 滥用\nvt. 滥用', 'noun'],
+    ['noun', 'noun'],
+    ['verb', 'verb'],
     ['xyz. unknown', 'other'],
   ])('infers %s as %s', (pos, expected) => {
     expect(primaryPos({ pos } as never)).toBe(expected)

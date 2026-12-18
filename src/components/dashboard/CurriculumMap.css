@@ -7,7 +7,7 @@
   line-height: 1.6;
 }
 
-.curriculum-matrix-scroll { overflow-x: auto; }
+.curriculum-matrix-scroll { position: relative; overflow-x: auto; }
 
 .curriculum-matrix {
   width: 100%;

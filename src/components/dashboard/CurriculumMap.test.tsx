@@ -68,8 +68,8 @@ describe('curriculum map surface', () => {
     useUI.setState({ track: 'cet' })
     render(<CurriculumMap />)
     const focus = screen.getByRole('heading', { name: /四六级备考 · 各模块训练侧重/ }).parentElement!
-    expect(within(focus).getByText('考纲语法辨析')).toBeInTheDocument()
-    expect(within(focus).getByText('题型模拟速读与定位')).toBeInTheDocument()
+    expect(within(focus).getByText('时态、从句与非谓语辨析')).toBeInTheDocument()
+    expect(within(focus).getByText('故事阅读与细节定位')).toBeInTheDocument()
     expect(within(focus).queryByText('本路线未开放')).toBeNull()
   })
 

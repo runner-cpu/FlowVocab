@@ -83,7 +83,7 @@ describe('puzzle start states never show the solved answer', () => {
   })
 })
 
-describe('single-step undo', () => {
+describe('fragment ordering, mistakes and single-step undo', () => {
   beforeEach(() => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     useUI.setState({ track: 'cet', reviewTarget: null })
@@ -109,6 +109,29 @@ describe('single-step undo', () => {
     fireEvent.click(undo)
     expect(segment).toBeEnabled()
     expect(undo).toBeDisabled()
+  })
+
+  it('keeps the submitted order and correction in the writing notebook', () => {
+    const { container } = render(createElement(WritingGame))
+    const chosen = [...container.querySelectorAll('.sort-chip > span:first-child')].map(node => node.textContent).join(' ')
+    fireEvent.click(screen.getByRole('button', { name: '提交判定' }))
+    expect(useProgress.getState().answer).toHaveBeenCalledWith(expect.objectContaining({
+      correct: false, mistake: expect.objectContaining({ chosen, correctAnswer: WRITING_TASKS[0].segments!.join(' ') })
+    }))
+  })
+
+  it('records which sentence fragment was misplaced, even after finishing the puzzle', () => {
+    render(createElement(SentenceGame))
+    const place = (fragment: string, group: string) => {
+      fireEvent.click(screen.getByRole('button', { name: fragment }))
+      fireEvent.click(screen.getByRole('button', { name: `将选中片段放入${group}` }))
+    }
+    place('Students', '从句')
+    const labels = { main: '主干', clause: '从句', modifier: '修饰成分' }
+    for (const segment of SENTENCE_QUESTS[0].segments!) place(segment.text, labels[segment.bucket])
+    expect(useProgress.getState().answer).toHaveBeenCalledWith(expect.objectContaining({
+      correct: false, mistake: expect.objectContaining({ chosen: 'Students → 从句', correctAnswer: 'Students → 主干' })
+    }))
   })
 
   it('restores the previous writing fragment order after one move', () => {

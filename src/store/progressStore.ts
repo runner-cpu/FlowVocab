@@ -417,6 +417,7 @@ export const useProgress = create<ProgressStore>((set, get) => ({
       }
       const successfulReviews = normalizeSuccessfulReviews(uw.status, uw.successfulReviews)
       const reviewProgress = updateReviewProgress(uw.status, q, successfulReviews)
+      const interval = nextInterval(uw.interval, q, successfulReviews)
       uw = {
         ...uw,
         status: reviewProgress.status,
@@ -424,8 +425,8 @@ export const useProgress = create<ProgressStore>((set, get) => ({
         correct: uw.correct + (correct ? 1 : 0),
         total: uw.total + 1,
         lastReview: now,
-        interval: nextInterval(uw.interval, q, successfulReviews),
-        nextReview: now + nextInterval(uw.interval, q, successfulReviews) * 86400000,
+        interval,
+        nextReview: now + interval * 86400000,
         quality: q
       }
       userWords = [...userWords.filter((w) => w.wordId !== wordId), uw]

@@ -117,8 +117,8 @@ export default function WritingGame() {
         module: 'writing',
         contentId: task.id,
         prompt: task.sentence ?? task.prompt,
-        chosen,
-        correctAnswer,
+        chosen: task.type === 'sort' ? order.join(' ') : chosen,
+        correctAnswer: task.type === 'sort' ? task.segments?.join(' ') : correctAnswer,
         tag,
         explain: task.explain
       }

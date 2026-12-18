@@ -28,6 +28,11 @@ describe('word forest guidance', () => {
     expect(reviewLabel(Number.NaN, 5_000)).toBe('待安排')
   })
 
+  it('recognizes the next calendar day and due mastered cards', () => {
+    expect(reviewLabel(+new Date(2026, 2, 2, 0, 1), +new Date(2026, 2, 1, 23, 58))).toBe('明天')
+    expect(classifyWordTree({ ...base, status: 'mastered' }, 10_000)).toBe('due')
+  })
+
   it('summarizes the forest and starts from the earliest due tree', async () => {
     await db.wordBank.put(selectedWord)
     await db.wordBankMeta.put({ id: 1, version: 3, total: 1, updatedAt: Date.now(), loadedLevels: [0] })
@@ -37,6 +42,13 @@ describe('word forest guidance', () => {
     expect(screen.getByText(/最近一棵：abandon/)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '从最早到期开始复习' }))
     expect(onReview).toHaveBeenCalledWith(selectedWord.id)
+  })
+
+  it('counts all due cards even when the forest only displays 24 trees', async () => {
+    const reviews = Array.from({ length: 26 }, (_, i) => ({ ...base, id: `card-${i}`, wordId: `card-${i}` }))
+    render(<WordForest words={reviews} onReview={vi.fn()} />)
+    expect(await screen.findByText('展示 24 / 26 棵')).toBeVisible()
+    expect(screen.getByText(/待复习 26/)).toBeVisible()
   })
 
   it('explains when a healthy tree is not yet due instead of doing nothing', async () => {

@@ -1,33 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-/**
- * 检测已下载但尚未接管页面的新版本 Service Worker。
- *
- * 项目刻意不在 install 里 skipWaiting：练习进行到一半被强制刷新会丢当前一轮。
- * 因此新版本会停在 waiting，由用户点「立即更新」后再激活。
- */
-export function useServiceWorkerUpdate() {
+const reloadPage = () => window.location.reload()
+
+/** 首次安装只接管页面，后续更新才刷新。练习中的标签页可以选择稍后更新。 */
+export function useServiceWorkerUpdate(reload = reloadPage) {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null)
   const reloading = useRef(false)
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+    let controlled = !!navigator.serviceWorker.controller
     let cancelled = false
     let registration: ServiceWorkerRegistration | null = null
+    let installing: ServiceWorker | null = null
+    const onInstallState = () => {
+      if (cancelled || !navigator.serviceWorker.controller || installing?.state !== 'installed') return
+      setWaiting(registration?.waiting ?? installing)
+    }
     const onUpdateFound = () => {
-      const installing = registration?.installing
-      if (!installing) return
-      installing.addEventListener('statechange', () => {
-        if (cancelled || installing.state !== 'installed') return
-        // 首次安装时没有 controller，此时 waiting 只是初始版本，不该提示更新。
-        if (!navigator.serviceWorker.controller) return
-        setWaiting(registration?.waiting ?? installing)
-      })
+      installing?.removeEventListener('statechange', onInstallState)
+      installing = registration?.installing ?? null
+      installing?.addEventListener('statechange', onInstallState)
+      onInstallState()
     }
     const onControllerChange = () => {
-      if (reloading.current) return
+      if (reloading.current || !navigator.serviceWorker.controller) return
+      // 首次 clients.claim() 也会触发 controllerchange，重载会丢失刚输入的第一题。
+      if (!controlled) {
+        controlled = true
+        return
+      }
       reloading.current = true
-      window.location.reload()
+      reload()
     }
 
     // 注册可能晚于组件挂载（main.tsx 在 load 后才 register），
@@ -39,6 +43,8 @@ export function useServiceWorkerUpdate() {
         registration = reg
         if (reg.waiting && navigator.serviceWorker.controller) setWaiting(reg.waiting)
         reg.addEventListener('updatefound', onUpdateFound)
+        // 注册和页面初始化并行，挂载时可能已经错过 updatefound。
+        onUpdateFound()
       })
       .catch(() => undefined)
 
@@ -56,9 +62,10 @@ export function useServiceWorkerUpdate() {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', check)
       registration?.removeEventListener('updatefound', onUpdateFound)
+      installing?.removeEventListener('statechange', onInstallState)
       navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
     }
-  }, [])
+  }, [reload])
 
   const applyUpdate = useCallback(() => {
     waiting?.postMessage({ type: 'SKIP_WAITING' })

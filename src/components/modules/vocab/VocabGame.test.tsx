@@ -9,6 +9,7 @@ import { useUI } from '../../../store/gameStore'
 
 const words: Word[] = ['explore', 'discover', 'sail', 'return'].map((word, i) => ({ id: word, word, meaning: ['探索', '发现', '航行', '返回'][i], phonetic: '', example: `${word} the island`, exampleCn: '岛屿之旅', level: 0, pos: 'v.', phrases: [{ phrase: `${word} together`, translation: '一起行动' }] }))
 beforeEach(async () => {
+  useUI.setState({ track: 'middle-high', reviewWordId: null, reviewWordLevel: null })
   await db.delete()
   await db.open()
   await useProgress.getState().init()
@@ -20,6 +21,142 @@ beforeEach(async () => {
 afterEach(async () => { cleanup(); await db.delete() })
 
 describe('real vocabulary mission', () => {
+  const pictureWords = ['cherry', 'owl', 'ruler', 'goose', 'extra'].map((word, i) => ({
+    ...words[0], word, id: `picture-${i}`, meaning: `raw meaning ${i}`, example: 'unrelated example', source: 'ecdict' as const,
+  }))
+  it('uses the picture sense for both targets and distractors and preserves the original study ID', async () => {
+    useUI.setState({ track: 'primary' })
+    render(<VocabGame words={pictureWords} roundSize={5} mode="meaning" random={() => .999} />)
+    const choices = await screen.findByRole('group', { name: '答案选项' })
+    expect(screen.getByRole('heading', { name: 'cherry' })).toBeVisible()
+    expect(choices).not.toHaveTextContent('raw meaning')
+    for (const name of ['樱桃', '猫头鹰', '直尺', '鹅']) expect(within(choices).getByRole('button', { name })).toBeVisible()
+    fireEvent.click(within(choices).getByRole('button', { name: '樱桃' }))
+    expect(await screen.findByText('A red cherry sits on the cake.')).toBeVisible()
+    expect(screen.getByText('蛋糕上有一颗红樱桃。')).toBeVisible()
+    expect(screen.getByText('a red cherry')).toBeVisible()
+    expect(screen.queryByText('unrelated example')).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: /下一站/ })).toBeEnabled())
+    expect((await db.userWords.toArray())[0]).toMatchObject({ wordId: 'picture-0', correct: 1 })
+    expect(pictureWords[0].meaning).toBe('raw meaning 0')
+  })
+
+  it('explains how to restore the primary picture pool instead of teaching an unrelated word', async () => {
+    useUI.setState({ track: 'primary' })
+    render(<VocabGame words={words} mode="meaning" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/小学图卡.*第 1 档/)
+    expect(screen.queryByRole('group', { name: '答案选项' })).toBeNull()
+    expect(screen.getByRole('button', { name: '重试加载词库' })).toBeEnabled()
+  })
+
+  it('uses real lesson meanings for missing distractors without adding new targets to a sparse pool', async () => {
+    useUI.setState({ track: 'primary' })
+    render(<VocabGame words={pictureWords.slice(0, 1)} mode="meaning" />)
+    const choices = await screen.findByRole('group', { name: '答案选项' })
+    expect(within(choices).getAllByRole('button')).toHaveLength(4)
+    expect(within(choices).getByRole('button', { name: '樱桃' })).toBeVisible()
+    expect(choices).not.toHaveTextContent('raw meaning')
+  })
+
+  it('does not reveal the spelling through the picture alt text or hint', async () => {
+    useUI.setState({ track: 'primary' })
+    render(<VocabGame words={pictureWords} roundSize={1} mode="spelling" random={() => .999} />)
+    expect(await screen.findByRole('heading', { name: '樱桃' })).toBeVisible()
+    expect(screen.queryByAltText(/cherry/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /使用提示/ }))
+    expect(document.body).not.toHaveTextContent(/cherry/i)
+  })
+
+  it('practices only due cards once, oldest first, across levels even after a wrong answer', async () => {
+    const due = (wordId: string, nextReview: number) => ({ id: wordId, wordId, nextReview, status: 'mastered' as const, correct: 3, total: 3, successfulReviews: 3, interval: 7, lastReview: 1, quality: 2 as const })
+    const advanced = { ...words[2], level: 4 as const }
+    await db.wordBank.bulkPut([words[0], advanced])
+    useProgress.setState({ userWords: [due('explore', 2), due('sail', 1), due('return', Date.now() + 60000)] })
+    render(<VocabGame dueOnly roundSize={5} mode="meaning" loadLevels={async levels => {
+      expect(levels).toEqual([4, 0])
+      return { 0: [words[0], words[1], words[3]], 1: [], 2: [], 3: [], 4: [advanced] }
+    }} />)
+    expect(await screen.findByRole('heading', { name: 'sail' })).toBeVisible()
+    expect(screen.getByRole('list', { name: '2 站航线' })).toBeVisible()
+    expect(within(screen.getByRole('group', { name: '答案选项' })).getAllByRole('button')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: '发现' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /下一站/ })).toBeEnabled())
+    fireEvent.keyDown(window, { key: 'Enter' })
+    expect(await screen.findByRole('heading', { name: 'explore' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '探索' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /查看战报/ })).toBeEnabled())
+    fireEvent.keyDown(window, { key: 'Enter' })
+    expect(await screen.findByText('已抵达 2 站 · 答对 1 题')).toBeVisible()
+    expect(screen.getByRole('button', { name: '返回学习舱' })).toBeEnabled()
+  })
+
+  it('routes an incorrect definition to meaning guidance in both feedback and saved mistakes', async () => {
+    render(<VocabGame words={words} roundSize={5} mode="meaning" random={() => 0.999} />)
+    expect(await screen.findByRole('heading', { name: 'explore' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '发现' }))
+    expect(await screen.findByText('词义辨析')).toBeVisible()
+    await waitFor(() => expect(useProgress.getState().progress?.mistakes?.[0]?.tag).toBe('word-choice'))
+  })
+
+  it('explains offline gaps and grades only the available due word without a chapter score', async () => {
+    const reviews = ['missing', 'sail'].map((wordId, i) => ({ id: wordId, wordId, nextReview: i + 1, status: 'learning' as const, correct: 1, total: 1, successfulReviews: 1, interval: 1, lastReview: 1, quality: 2 as const }))
+    useProgress.setState({ userWords: reviews })
+    await db.userWords.bulkPut(reviews)
+    render(<VocabGame dueOnly words={words} mode="meaning" />)
+    expect(await screen.findByText(/1 个到期词未缓存/)).toBeVisible()
+    expect(screen.getByRole('list', { name: '1 站航线' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '航行' }))
+    const finish = await screen.findByRole('button', { name: /查看战报/ })
+    await waitFor(() => expect(finish).toBeEnabled())
+    fireEvent.click(finish)
+    expect(await screen.findByText(/至少完成 2 题才结算章节星级/)).toBeVisible()
+    expect(screen.queryByLabelText('本轮星级')).toBeNull()
+    expect((await db.userWords.get('missing'))?.nextReview).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: '继续复习到期词' }))
+    expect(await screen.findByText(/本轮到期词暂未缓存/)).toBeVisible()
+    expect(screen.queryByRole('group', { name: '答案选项' })).toBeNull()
+  })
+
+  it('does not replace an empty review queue with new words', async () => {
+    render(<VocabGame dueOnly words={words} />)
+    expect(await screen.findByText('暂时没有到期的词')).toBeVisible()
+    expect(screen.queryByRole('group', { name: '答案选项' })).toBeNull()
+  })
+
+  it('repeats the failed spelling mode on the first question only, preserving the normal plan', async () => {
+    useUI.getState().reviewWord('explore', 0, 'spelling')
+    render(<VocabGame words={words} mode="meaning" roundSize={5} />)
+    const input = await screen.findByRole('textbox')
+    expect(screen.getByRole('heading', { name: '探索' })).toBeVisible()
+    fireEvent.change(input, { target: { value: 'explore' } })
+    fireEvent.click(screen.getByRole('button', { name: '提交拼写' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /下一站/ })).toBeEnabled())
+    fireEvent.keyDown(window, { key: 'Enter' })
+    expect(await screen.findByRole('group', { name: '答案选项' })).toBeVisible()
+    expect(useUI.getState().reviewWordMode).toBeNull()
+  })
+
+  it('never substitutes random practice for an unavailable requested word', async () => {
+    useUI.setState({ reviewWordId: 'missing' })
+    render(<VocabGame words={words} />)
+    expect(await screen.findByText(/未找到指定的词条/)).toBeVisible()
+    expect(screen.queryByRole('group', { name: '答案选项' })).toBeNull()
+    useUI.getState().consumeReviewWord()
+  })
+
+  it('can start directly in spelling practice and leaves short rounds free of boss hints', async () => {
+    render(<VocabGame words={words} roundSize={5} mode="spelling" />)
+    expect(await screen.findByRole('textbox')).toHaveFocus()
+    expect(screen.queryByText(/每 10 站/)).toBeNull()
+  })
+
+  it('does not answer behind the settings or guide dialog', async () => {
+    render(<><VocabGame words={words} /><section role="dialog" aria-modal="true" /></>)
+    await screen.findByRole('group', { name: '答案选项' })
+    fireEvent.keyDown(window, { key: '1' })
+    expect(screen.queryByText(/下一站|查看战报/)).toBeNull()
+  })
+
   it('offers a retry after a failed download without requiring a page reload', async () => {
     let attempt = 0
     render(<VocabGame loadLevels={async () => {
@@ -62,7 +199,7 @@ describe('real vocabulary mission', () => {
     expect(await screen.findByRole('heading', { name: reviewWord.word })).toBeVisible()
   })
   it('reloads and resets the mission when the learning route changes', async () => {
-    const primaryWord: Word = { id: 'primary-word', word: 'primary', meaning: 'primary', phonetic: '', example: '', exampleCn: '', level: 0, pos: 'adj.' }
+    const primaryWord: Word = { id: 'primary-word', word: 'tiger', meaning: '老虎', phonetic: '', example: '', exampleCn: '', level: 0, pos: 'adj.' }
     const advancedWord: Word = { id: 'advanced-word', word: 'advanced', meaning: 'advanced', phonetic: '', example: '', exampleCn: '', level: 1, pos: 'adj.' }
     useUI.setState({ track: 'primary', reviewWordId: null, reviewWordLevel: null })
     render(<VocabGame roundSize={1} loadLevels={async (levels) => levels.includes(3)
@@ -129,7 +266,7 @@ describe('real vocabulary mission', () => {
       fireEvent.click(next)
 
       expect(screen.queryByRole('heading', { name: 'discover' })).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: '播放单词发音' }))
+      fireEvent.click(screen.getByRole('button', { name: '听发音' }))
 
       expect(await screen.findByRole('heading', { name: 'discover' })).toBeVisible()
       expect(screen.getByRole('button', { name: new RegExp(words[1].meaning) })).toBeEnabled()

@@ -1,5 +1,5 @@
 .vocab-mission button:focus-visible, .vocab-mission input:focus-visible, .vocab-mission h2:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-.mission-route { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 5px; list-style: none; margin: 10px 0 4px; padding: 0; }
+.mission-route { display: grid; grid-template-columns: repeat(var(--stops), minmax(0, 1fr)); gap: 5px; list-style: none; margin: 10px 0 4px; padding: 0; }
 .mission-route li { height: 12px; background: var(--line); border-radius: var(--r-sm); position: relative; }
 .mission-route li.reached { background: var(--accent); }
 .mission-route li[aria-current='step'] { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -8,7 +8,7 @@
 .mission-route-caption { display: flex; justify-content: space-between; margin: 16px 0 8px; color: var(--muted); font-size: var(--fs-sm); }
 .mission-card { position: relative; }
 .mission-card.is-boss { border: 2px solid var(--gold); }
-.mission-eyebrow { color: var(--accent); letter-spacing: .16em; font-size: var(--fs-xs); font-weight: 800; }
+.mission-eyebrow { color: var(--accent-ink); letter-spacing: .16em; font-size: var(--fs-xs); font-weight: 800; }
 .mission-topline, .mission-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .mission-boss { border: 1px solid var(--gold); border-radius: var(--r-2xl); padding: 5px 12px; color: var(--ink); font-size: var(--fs-sm); }
 
@@ -16,7 +16,7 @@
 .flow-guide { display: flex; gap: 12px; align-items: center; color: var(--accent); margin: 0 0 8px; }
 .guide-character { width: 52px; height: 58px; flex: 0 0 auto; animation: guide-float 3s ease-in-out infinite; }
 .guide-shadow { fill: var(--line); }.guide-body { fill: var(--accent-bg); stroke: currentColor; stroke-width: 3px; }.guide-visor { fill: var(--card); }.guide-eyes { stroke: var(--ink); }
-.flow-guide small { letter-spacing: .13em; font-size: var(--fs-2xs); font-weight: 800; }.flow-guide p { color: var(--ink2); font-size: var(--fs-sm); margin-top: 2px; }
+.flow-guide small { color: var(--accent-ink); letter-spacing: .13em; font-size: var(--fs-2xs); font-weight: 800; }.flow-guide p { color: var(--ink2); font-size: var(--fs-sm); margin-top: 2px; }
 .guide-hit .guide-character, .guide-level-up .guide-character { animation: guide-hit .45s ease-out; }.guide-miss .guide-character { animation: guide-miss .3s ease-out; }
 .vocab-mission .word-display { padding: 8px 0 12px; }.vocab-mission .word-display h2 { overflow-wrap: anywhere; font-size: clamp(25px, 5vw, 38px); }
 .mission-pronounce { margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; }
@@ -26,10 +26,85 @@
 .answer-hint { margin: 10px 0; }.answer-hint p { font-size: var(--fs-sm); color: var(--ink2); margin-top: 8px; }
 .mission-feedback { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }.mission-feedback p { margin: 6px 0; }.mission-actions { margin-top: 12px; }.mission-actions small { color: var(--muted); }
 .flame-meter { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }.flame-meter i { width: 9px; height: 17px; border-radius: var(--r-sm) 7px 3px 3px; background: var(--line); }.flame-meter i.charged { background: var(--gold); }.flame-meter small { margin-left: 5px; }
-.bank-progress progress { width: 100%; accent-color: var(--accent); margin: 18px 0; }.bank-progress p { margin-top: 10px; }.bank-fallback { color: var(--ink2); border-left: 3px solid var(--accent); padding: 10px 14px; margin: 10px 0; font-size: var(--fs-base); }
-.mission-summary { text-align: center; }.mission-summary .flow-guide { justify-content: center; text-align: left; }.mission-summary h2 { font-size: var(--fs-6xl); margin: 14px 0 8px; }.summary-stars { color: var(--gold); font-size: var(--fs-display); margin: 22px 0; }.summary-stars small { display: block; font-size: var(--fs-base); color: var(--muted); }.mission-result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }.mission-result-grid div { padding: 18px 8px; background: var(--accent-bg); border-radius: var(--r-lg); }.mission-result-grid span { display: block; color: var(--ink2); font-size: var(--fs-sm); }.mission-result-grid strong { display: block; color: var(--ink); font-size: var(--fs-4xl); margin-top: 7px; }.mission-summary h3 { font-size: var(--fs-md); margin: 18px 0 12px; }.mission-rewards { list-style: none; padding: 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }.mission-rewards li { padding: 8px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); }.mission-summary > button { margin-top: 25px; }
+.bank-progress progress { width: 100%; accent-color: var(--accent); margin: 18px 0; }.bank-progress p { margin-top: 10px; }.bank-fallback { color: var(--ink2); background: var(--accent-bg); border-radius: var(--r-md); padding: 10px 14px; margin: 10px 0; font-size: var(--fs-base); }
+.mission-summary { text-align: center; }
+.mission-summary .flow-guide { justify-content: center; text-align: left; }
+.mission-summary h2 { font-size: var(--fs-4xl); margin: 10px 0 4px; }
+.summary-stars { color: var(--gold-ink); font-size: var(--fs-lg); margin: 16px 0; font-weight: 650; }
+.summary-stars small { display: block; font-size: var(--fs-base); color: var(--muted); }
+.mission-result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.mission-result-grid div { padding: 16px 6px; background: var(--accent-bg); border-radius: var(--r-lg); }
+.mission-result-grid span { display: block; color: var(--ink2); font-size: var(--fs-sm); }
+.mission-result-grid strong { display: block; color: var(--ink); font-size: var(--fs-3xl); margin-top: 5px; }
+.mission-summary h3 { font-size: var(--fs-md); margin: 18px 0 12px; }
+.mission-rewards { list-style: none; padding: 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.mission-rewards li { padding: 8px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.mission-summary > button { margin-top: 20px; }
 @keyframes guide-float { 50% { transform: translateY(-4px); } }
 @keyframes guide-hit { 50% { transform: translateY(-8px) rotate(5deg); } }
 @keyframes guide-miss { 30% { transform: translateX(-3px); } 65% { transform: translateX(3px); } }
-@media (max-width: 600px) { .mission-route { grid-template-columns: repeat(15, minmax(0, 1fr)); row-gap: 24px; }.mission-result-grid { gap: 7px; }.mission-result-grid strong { font-size: var(--fs-3xl); }.flow-guide { gap: 10px; }.guide-character { width: 65px; height: 74px; } }
+@media (max-width: 600px) {
+  .mission-route { grid-template-columns: repeat(var(--mobile-stops), minmax(0, 1fr)); row-gap: 24px; }
+  .mission-result-grid { gap: 7px; }
+}
+/* 手机答题时，保留题面、返回、进度与操作，减少重复的章节和伙伴信息。 */
+@media (max-width: 640px) {
+  .main-practice:has(.vocab-mission) { padding-top: 8px; }
+  .module-shell:has(.vocab-mission) .module-context { align-items: center; padding: 2px 10px; }
+  .module-shell:has(.vocab-mission) .back-link { min-height: 44px; }
+  .chapter-shell:has(.vocab-mission) .chapter-strip { padding: 0; border: 0; background: transparent; justify-content: flex-end; }
+  .chapter-shell:has(.vocab-mission) .chapter-strip-actions { align-items: center; }
+  .chapter-shell:has(.vocab-mission) .chapter-strip:not(:has(button)),
+  .chapter-shell:has(.vocab-mission) .chapter-strip > :not(.chapter-strip-actions),
+  .vocab-mission .mission-card .flow-guide, .vocab-mission .progress-strip, .vocab-mission .flame-meter small { display: none; }
+  .module-shell .quiz-panel.vocab-mission { padding: 8px; }
+  .vocab-mission .game-hud { gap: 8px; margin: 0 4px; }
+  .vocab-mission .diff-badge, .vocab-mission .combo-chip { font-size: var(--fs-sm); padding: 4px 9px; }
+  .vocab-mission .diff-badge { margin-left: auto; }
+  .vocab-mission .mission-route { margin: 10px 5px 0; }
+  .vocab-mission .mission-route li { height: 8px; }
+  .vocab-mission .mission-route li span { top: 10px; }
+  .vocab-mission .mission-route-caption { margin: 9px 4px 6px; font-size: var(--fs-xs); }
+  .vocab-mission .mission-route:has(.boss-stop) + .mission-route-caption { margin-top: 20px; }
+  .vocab-mission .mission-card { padding: 12px; }
+  .vocab-mission .word-display { padding: 4px 0; }
+  .vocab-mission .word-display .w-phonetic, .vocab-mission .word-display .w-pos { display: inline-block; margin: 2px 4px 0; }
+  .vocab-mission .mission-pronounce { display: flex; margin: 6px auto 0; }
+  .vocab-mission .options { gap: 7px; margin-top: 10px; }
+  .vocab-mission .option { padding: 9px 10px; min-height: 48px; gap: 8px; font-size: var(--fs-base); overflow-wrap: anywhere; }
+  .vocab-mission .option kbd { padding: 2px 7px; }
+  .vocab-mission .word-stage.has-art .word-picture-card { width: min(100%, 28dvh, 240px); margin: auto; }
+  .vocab-mission .word-stage.has-art .word-picture { box-shadow: var(--shadow); }
+  .vocab-mission .word-stage.has-art figcaption { display: none; }
+  .vocab-mission .word-stage.has-art .word-display { padding: 0; }
+  .vocab-mission .word-stage.has-art .mission-pronounce { margin-top: 5px; }
+  .vocab-mission .has-picture .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vocab-mission .has-picture .option { gap: 5px; padding: 7px; }
+  .vocab-mission .has-picture .option kbd { padding: 2px 5px; }
+  .vocab-mission .has-picture .option [role=img] { margin-left: auto; }
+  .vocab-mission .mission-actions { justify-content: flex-end; }
+  .vocab-mission .mission-actions small { display: none; }
+  .vocab-mission .mission-actions button { width: 100%; }
+  .vocab-mission .mission-summary { padding: 16px 10px; }
+  .vocab-mission .mission-summary h2 { font-size: var(--fs-3xl); }
+  .vocab-mission .mission-summary > button { width: 100%; }
+  .vocab-mission .mission-summary .guide-character { width: 42px; height: 46px; }
+  .vocab-mission .mission-summary .mission-eyebrow { display: none; }
+  .vocab-mission .mission-result-grid div { padding: 10px 4px; }
+  .vocab-mission .mission-result-grid strong { font-size: var(--fs-xl); }
+}
+@media (min-width: 641px) {
+  .vocab-mission .mission-card.has-picture .flow-guide { display: none; }
+  .vocab-mission .word-stage.has-art { grid-template-columns: minmax(0, min(35%, 35dvh)) minmax(0, 1fr); gap: clamp(12px, 3vw, 36px); padding: 8px 0; }
+  .vocab-mission .word-stage.has-art .word-display { text-align: left; padding: 0; }
+  .vocab-mission .word-stage.has-art figcaption { display: none; }
+  .vocab-mission .has-picture .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vocab-mission .has-picture { width: min(100%, 920px); margin-inline: auto; }
+}
+@media (max-width: 640px) and (max-height: 720px) {
+  .vocab-mission .word-stage.has-art { grid-template-columns: 40% minmax(0,1fr); gap: 8px; }
+  .vocab-mission .word-stage.has-art .word-picture-card { width: 100%; }
+  .vocab-mission .word-stage.has-art h2 { font-size: var(--fs-xl); }
+  .vocab-mission .word-stage.has-art .mission-pronounce { padding-inline: 10px; }
+}
 @media (prefers-reduced-motion: reduce) { .vocab-mission *, .vocab-mission *::before, .vocab-mission *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

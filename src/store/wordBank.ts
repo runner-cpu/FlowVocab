@@ -1,4 +1,4 @@
-import { db } from './db'
+import { db, type WordBankMeta } from './db'
 import type { DifficultyLevel, Word, WordBankProgress } from '../types'
 
 const IMPORT_VERSION = 3, BATCH = 2000
@@ -6,11 +6,6 @@ const LEVELS: DifficultyLevel[] = [0, 1, 2, 3, 4]
 const dataUrl = (path: string) => import.meta.env.BASE_URL + 'data/words/' + path
 type ProgressListener = (progress: WordBankProgress) => void
 type Manifest = { version: number; total: number; counts: number[]; urls: string[] }
-// Optional metadata remains compatible with previously imported version-3 banks.
-type BankMeta = {
-  id: number; version: number; total: number; updatedAt: number; loadedLevels?: number[]
-  levelCounts?: Partial<Record<DifficultyLevel, number>>
-}
 let cache: Record<DifficultyLevel, Word[]> | null = null, total = 0, fallbackMessage = ''
 let manifestRequest: Promise<Manifest> | null = null
 const inFlight = new Map<DifficultyLevel, Promise<void>>()
@@ -65,7 +60,7 @@ function setCache(words: Word[]) {
   total = LEVELS.reduce<number>((sum, level) => sum + cache![level].length, 0)
   return cache
 }
-function levelIsLoaded(meta: BankMeta | undefined, level: DifficultyLevel, size: number) {
+function levelIsLoaded(meta: WordBankMeta | undefined, level: DifficultyLevel, size: number) {
   if (meta?.version !== IMPORT_VERSION || !meta.loadedLevels?.includes(level)) return false
   const expected = meta.levelCounts?.[level]
   return expected === undefined ? size > 0 : count(expected) && size === expected
@@ -74,6 +69,39 @@ function levelIsLoaded(meta: BankMeta | undefined, level: DifficultyLevel, size:
 export function wordBankFallbackMessage() { return fallbackMessage }
 export function wordBankTotal() { return total }
 export function getWordPool(level: DifficultyLevel) { return cache?.[level] || [] }
+
+export interface WordBankStorageStatus {
+  totalWords: number
+  completeLevels: number
+  levels: { level: DifficultyLevel; words: number; expected: number | null; complete: boolean }[]
+}
+
+/** Read the persisted word inventory without fetching assets or touching study progress. */
+export async function readWordBankStorageStatus(): Promise<WordBankStorageStatus> {
+  return db.transaction('r', db.wordBank, db.wordBankMeta, async () => {
+    const [stored, meta] = await Promise.all([db.wordBank.toArray(), db.wordBankMeta.get(1)])
+    const sizes = LEVELS.map(() => 0)
+    for (const word of stored) if (word.source === 'ecdict' && validWord(word)) sizes[word.level]++
+    const levels = LEVELS.map(level => {
+      const words = sizes[level]
+      const expected = meta?.version === IMPORT_VERSION ? meta.levelCounts?.[level] : undefined
+      const complete = count(expected) && levelIsLoaded(meta, level, words)
+      return { level, words, expected: count(expected) ? expected : null, complete }
+    })
+    return {
+      totalWords: levels.reduce((sum, item) => sum + item.words, 0),
+      completeLevels: levels.filter(item => item.complete).length,
+      levels,
+    }
+  })
+}
+/** 备份只含进度，不含词库。此时无法从哈希 ID 推断分档，需查找全部分片。 */
+export async function reviewLevels(ids: string[]): Promise<DifficultyLevel[]> {
+  const records = await db.wordBank.bulkGet(ids).catch(() => [])
+  if (!records.length || records.some(word => !word)) return [...LEVELS]
+  return [...new Set(records.map(word => word!.level))]
+}
+
 export async function findStoredWordLevel(wordId: string): Promise<DifficultyLevel | null> { return (await db.wordBank.get(wordId))?.level ?? null }
 
 async function migrateUserWords(word: Word) {
@@ -122,7 +150,7 @@ async function storeWords(words: Word[], onProgress: ProgressListener, shard?: {
   onProgress({ phase: 'import', loaded: 0, total: words.length })
   await db.transaction('rw', db.wordBank, db.userWords, db.wordBankMeta, async () => {
     // Read metadata under the write lock so concurrent shard commits cannot lose levels.
-    const meta: BankMeta | undefined = await db.wordBankMeta.get(1)
+    const meta: WordBankMeta | undefined = await db.wordBankMeta.get(1)
     await cleanLegacyInventory()
     // Manifest shards replace only their own inventory; direct imports stay additive.
     if (shard) await db.wordBank.where('level').equals(shard.level).delete()
@@ -139,7 +167,7 @@ async function storeWords(words: Word[], onProgress: ProgressListener, shard?: {
       loaded.add(level)
       levelCounts[level] = shard ? shard.manifest.counts[level] : pools[level].length
     }
-    const nextMeta: BankMeta = {
+    const nextMeta: WordBankMeta = {
       id: 1, version: IMPORT_VERSION,
       total: shard?.manifest.total ?? LEVELS.reduce<number>((sum, level) => sum + pools[level].length, 0),
       updatedAt: Date.now(), loadedLevels: [...loaded].sort(), levelCounts,
@@ -165,13 +193,15 @@ function getManifest() {
   return manifestRequest
 }
 
-function ensureLevel(level: DifficultyLevel): Promise<void> {
+function ensureLevel(level: DifficultyLevel, verifyCount: boolean): Promise<void> {
   const pending = inFlight.get(level)
   if (pending) return pending
   const request = (async () => {
     const loaded = await db.transaction('r', db.wordBank, db.wordBankMeta, async () => {
-      const meta: BankMeta | undefined = await db.wordBankMeta.get(1)
+      const meta: WordBankMeta | undefined = await db.wordBankMeta.get(1)
       const stored = await db.wordBank.where('level').equals(level).toArray()
+      // 日常离线练习可复用旧版缓存。主动补齐时，无计数的旧档需要重新校验。
+      if (verifyCount && !count(meta?.levelCounts?.[level])) return false
       return levelIsLoaded(meta, level, buildCache(stored)[level].length)
     })
     if (loaded) return
@@ -187,13 +217,13 @@ function ensureLevel(level: DifficultyLevel): Promise<void> {
   return request
 }
 
-export async function ensureWordLevels(levels: DifficultyLevel[], onProgress?: ProgressListener) {
+async function loadWordLevels(levels: DifficultyLevel[], onProgress?: ProgressListener, verifyCount = false) {
   // A per-call wrapper also handles two callers sharing the same callback function.
   const listener: ProgressListener | undefined = onProgress && (progress => onProgress(progress))
   if (listener) listeners.add(listener)
   try {
     if (!levels.every(isLevel)) throw new Error('invalid word level')
-    const results = await Promise.allSettled([...new Set(levels)].map(ensureLevel))
+    const results = await Promise.allSettled([...new Set(levels)].map(level => ensureLevel(level, verifyCount)))
     // Do not return while a sibling shard can still be writing after another fails.
     if (results.some(result => result.status === 'rejected')) throw new Error('word shard unavailable')
     await db.transaction('rw', db.wordBank, db.userWords, async () => { await cleanLegacyInventory() })
@@ -208,5 +238,8 @@ export async function ensureWordLevels(levels: DifficultyLevel[], onProgress?: P
   notify(onProgress, { phase: 'ready', loaded: total, total })
   return cache!
 }
-export async function ensureWordBank(onProgress?: ProgressListener) { return ensureWordLevels(LEVELS, onProgress) }
+export function ensureWordLevels(levels: DifficultyLevel[], onProgress?: ProgressListener) {
+  return loadWordLevels(levels, onProgress)
+}
+export function ensureWordBank(onProgress?: ProgressListener) { return loadWordLevels(LEVELS, onProgress, true) }
 export function buildVocabOptions(correct: Word, pool: Word[]) { const used = new Set([correct.meaning]), values = [correct.meaning]; for (const word of pool) if (values.length < 4 && word.id !== correct.id && word.meaning && !used.has(word.meaning)) { used.add(word.meaning); values.push(word.meaning) } return values.map(text => ({ text, correct: text === correct.meaning })) }

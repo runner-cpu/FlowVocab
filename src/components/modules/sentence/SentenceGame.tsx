@@ -59,11 +59,11 @@ export default function SentenceGame() {
   /** 本次进入模块的累计成绩，够门槛才交给章节壳结算。 */
   const tally = useRef({ total: 0, correct: 0 })
   const startedAt = useRef(performance.now())
-  const puzzleMistake = useRef(false)
+  const puzzleMistake = useRef<{ chosen: string; correctAnswer: string } | null>(null)
   const quest = quests[qIndex]
   const advanceTimer = useRef<number | null>(null)
   const flashTimer = useRef<number | null>(null)
-  useEffect(() => { startedAt.current = performance.now(); puzzleMistake.current = false }, [qIndex])
+  useEffect(() => { startedAt.current = performance.now(); puzzleMistake.current = null }, [qIndex])
   useEffect(() => {
     if (advanceTimer.current !== null) window.clearTimeout(advanceTimer.current)
     if (flashTimer.current !== null) window.clearTimeout(flashTimer.current)
@@ -81,7 +81,7 @@ export default function SentenceGame() {
     setDone(false)
     setErrorCard(null)
     startedAt.current = performance.now()
-    puzzleMistake.current = false
+    puzzleMistake.current = null
     return () => {
       if (advanceTimer.current !== null) window.clearTimeout(advanceTimer.current)
       if (flashTimer.current !== null) window.clearTimeout(flashTimer.current)
@@ -109,7 +109,7 @@ export default function SentenceGame() {
     setAnswerPicked(null)
     setAnswered(false)
     setErrorCard(null)
-    puzzleMistake.current = false
+    puzzleMistake.current = null
     startedAt.current = performance.now()
   }, [reviewTarget, quests, consumeReviewTarget])
 
@@ -131,7 +131,11 @@ export default function SentenceGame() {
       // 拼图题没有 explain 文本，只传可得字段；规则卡仍按同一离线规则渲染。
       setErrorCard({ tag: inferErrorTag({ module: 'sentence', sentence: quest.sentence, options: quest.options, chosen: bucketNames[bucket], correctAnswer: bucketNames[quest.segments[index].bucket] }), chosen: bucketNames[bucket], correctAnswer: bucketNames[quest.segments[index].bucket] })
       setFlashWrong(index); setAnnouncement(`位置不对，${quest.segments[index].text} 仍在待选区`)
-      puzzleMistake.current = true
+      const fragment = quest.segments[index]
+      puzzleMistake.current = {
+        chosen: `${fragment.text} → ${bucketNames[bucket]}`,
+        correctAnswer: `${fragment.text} → ${bucketNames[fragment.bucket]}`
+      }
       flashTimer.current = window.setTimeout(() => { flashTimer.current = null; setFlashWrong(null) }, 500); return
     }
     setErrorCard(null)
@@ -148,6 +152,7 @@ export default function SentenceGame() {
           module: 'sentence',
           contentId: quest.id,
           prompt: quest.sentence,
+          ...puzzleMistake.current,
           tag,
           explain: quest.explain
         }

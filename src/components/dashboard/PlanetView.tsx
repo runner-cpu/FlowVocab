@@ -56,7 +56,7 @@ export default function PlanetView({ compact = false }: { compact?: boolean }) {
               aria-valuemin={0}
               aria-valuemax={gap.needed}
               aria-valuenow={Math.round(gap.current)}
-            ><i style={{ width: `${gap.percent}%` }} /></div>
+            ><i style={{ transform: `scaleX(${gap.percent / 100})` }} /></div>
             <small className="muted">距 Lv.{gap.level + 1} 还差 {Math.round(gap.needed - gap.current)} 能量</small>
           </div>
         ) : <small className="muted">已达最高阶段</small>}

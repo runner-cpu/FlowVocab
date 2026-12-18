@@ -11,6 +11,10 @@ describe('nextInterval', () => {
     expect(nextInterval(1, 2, 1)).toBeGreaterThan(1)
   })
 
+  test('uses the documented intervals, including after a legacy two-day gap', () => {
+    expect([0, 1, 2, 4, 8, 16, 30].map((days, count) => nextInterval(days, 1, count))).toEqual([1, 3, 7, 15, 30, 30, 30])
+  })
+
   test('returns any miss to one day', () => {
     expect(nextInterval(30, 0, 8)).toBe(1)
   })

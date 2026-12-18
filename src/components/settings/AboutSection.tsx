@@ -7,7 +7,7 @@ import { useInstallPrompt } from '../../hooks/useInstallPrompt'
  *
  * 三件事合在一处，都是评委现场会问的问题：
  * 1. 怎么装到桌面/主屏（安装入口藏在浏览器菜单里，不给步骤就会被漏掉）；
- * 2. 数据去了哪里（无账号、无埋点、音频不上传）；
+ * 2. 数据去了哪里（本机存储、语音服务和离线范围）；
  * 3. 词库与字体是谁的（许可清单与 THIRD_PARTY_NOTICES.md 同一份口径）。
  *
  * 全部用链接而不是按钮：设置面板的焦点陷阱把「最后一个可聚焦按钮」当作回绕终点，
@@ -21,7 +21,7 @@ export default function AboutSection() {
 
     <div className="settings-about-block">
       <strong><Smartphone size={15} aria-hidden /> 安装到桌面或主屏</strong>
-      {state === 'installed' && <p>已作为独立应用运行，断网也能继续练习。</p>}
+      {state === 'installed' && <p>已作为独立应用运行。页面外壳和词库分别缓存；可用的离线词库范围见上方。</p>}
       {state === 'available' && <>
         <p>浏览器支持一键安装，安装后会获得独立窗口与桌面图标。</p>
         <button className="settings-install" disabled={pending} onClick={() => void install()}><Download size={16} aria-hidden />{pending ? '正在安装…' : '安装到本机'}</button>

@@ -17,6 +17,12 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return !!target.closest('input, textarea, select, [contenteditable="true"]')
 }
 
+/** 窗口级监听不会被 inert 隔绝，弹窗打开时必须主动让出快捷键。 */
+export function ignoreQuizKey(event: KeyboardEvent): boolean {
+  return event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+    isEditableTarget(event.target) || !!document.querySelector('[aria-modal="true"], dialog[open]')
+}
+
 /** 焦点在按钮上时，Enter / 空格应当激活那个按钮，而不是触发全局确认。 */
 function isButtonTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && !!target.closest('button, a[href], [role="button"]')
@@ -41,8 +47,7 @@ export function useOptionKeyboard({ enabled, count, onPick, onConfirm }: OptionK
   useEffect(() => {
     if (!enabled || count <= 0) return
     function onKey(event: KeyboardEvent) {
-      if (event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
-      if (isEditableTarget(event.target)) return
+      if (ignoreQuizKey(event)) return
       if (/^[1-9]$/.test(event.key)) {
         const index = Number(event.key) - 1
         if (index >= count) return

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { orderReviewCandidates } from './reviewQueue'
+import { dueReviewIds, orderReviewCandidates } from './reviewQueue'
 import type { UserWord, Word } from '../types'
 
 const words = ['requested', 'overdue-old', 'overdue-new', 'unseen', 'future'].map((id) => ({ id, word: id, meaning: id, phonetic: '', example: '', exampleCn: '', level: 0, pos: '' } as Word))
@@ -16,4 +16,12 @@ describe('orderReviewCandidates', () => {
     const result = orderReviewCandidates(words, [review('overdue-new', 1900), review('overdue-old', 1800), review('future', 2100)], 2000, () => 0, 'missing')
     expect(result.map((word) => word.id)).toEqual(['overdue-old', 'overdue-new', 'unseen', 'requested', 'future'])
   })
+})
+
+test('freezes unique due ids by time, including mastered words, without modifying the input', () => {
+  const items = [review('future', 11), review('b', 10), review('a', 2), review('a', 1), review('c', 5)]
+  items[2].status = 'mastered'
+  expect(dueReviewIds(items, 10, 2)).toEqual(['a', 'c'])
+  expect(dueReviewIds(items, 10, 5)).toEqual(['a', 'c', 'b'])
+  expect(items.map(item => item.wordId)).toEqual(['future', 'b', 'a', 'a', 'c'])
 })

@@ -36,27 +36,52 @@ function shuffle<T>(values: T[], random: () => number): T[] {
   return result
 }
 function takeDistractors(word: Word, pool: Word[], random: () => number): string[] {
-  const target = formatMeaning(word.meaning)
-  const seen = new Set([target]); const picked: string[] = []
-  const all = pool.filter(entry => entry.id !== word.id && formatMeaning(entry.meaning) && !seen.has(formatMeaning(entry.meaning)))
-  const groups = [all.filter(entry => primaryPos(entry) === primaryPos(word)), all.filter(entry => entry.level === word.level), all]
+  const pos = primaryPos(word)
+  const seen = new Set([formatMeaning(word.meaning)])
+  const picked: string[] = []
+  const groups: string[][] = [[], [], []]
+  for (const entry of pool) {
+    if (entry.id === word.id) continue
+    const meaning = formatMeaning(entry.meaning)
+    if (!meaning || seen.has(meaning)) continue
+    const rank = primaryPos(entry) === pos ? 0 : entry.level === word.level ? 1 : 2
+    groups[rank].push(meaning)
+  }
   for (const group of groups) {
-    const available = group.filter(entry => !seen.has(formatMeaning(entry.meaning)))
-    while (available.length && picked.length < 3) {
-      const index = Math.min(available.length - 1, Math.floor(random() * available.length))
-      const entry = available.splice(index, 1)[0]; seen.add(formatMeaning(entry.meaning)); picked.push(formatMeaning(entry.meaning))
+    while (group.length && picked.length < 3) {
+      const index = Math.min(group.length - 1, Math.floor(random() * group.length))
+      const [meaning] = group.splice(index, 1)
+      if (seen.has(meaning)) continue
+      seen.add(meaning)
+      picked.push(meaning)
     }
     if (picked.length === 3) break
   }
   return picked
 }
 
-export function createVocabQuestion(word: Word, pool: Word[], requestedMode: VocabMode, { random = Math.random, number = 1, pronunciationSupported = hasPronunciation() }: { random?: () => number; number?: number; pronunciationSupported?: boolean } = {}): VocabQuestion {
+interface QuestionOptions {
+  random?: () => number
+  number?: number
+  pronunciationSupported?: boolean
+  fallbackMeanings?: string[]
+}
+
+export function createVocabQuestion(word: Word, pool: Word[], requestedMode: VocabMode, {
+  random = Math.random, number = 1, pronunciationSupported = hasPronunciation(), fallbackMeanings,
+}: QuestionOptions = {}): VocabQuestion {
   const mode = requestedMode === 'listening' && !pronunciationSupported ? 'meaning' : requestedMode
   const options: VocabQuestion['options'] = []
   const answer = formatMeaning(word.meaning)
   if (mode !== 'spelling') {
     const meanings = [answer, ...takeDistractors(word, pool, random)]
+    if (meanings.length < 4 && fallbackMeanings) {
+      for (const label of shuffle(fallbackMeanings, random)) {
+        const text = formatMeaning(label)
+        if (text && !meanings.includes(text)) meanings.push(text)
+        if (meanings.length === 4) break
+      }
+    }
     options.push(...shuffle(meanings, random).map(text => ({ text, correct: text === answer })))
   }
   return { word, mode, prompt: mode === 'listening' ? '听发音，选择对应释义' : mode === 'spelling' ? answer : word.word, options, boss: number > 0 && number % 10 === 0 }

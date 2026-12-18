@@ -9,26 +9,12 @@
   margin-top: 14px;
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-left: 4px solid var(--info);
   border-radius: var(--r-lg);
   background: var(--card);
   box-shadow: var(--shadow);
   font-size: var(--fs-base);
   line-height: 1.7;
 }
-
-/* 每个标签一种左侧色条 + 徽标底色，颜色不是唯一信号：徽标始终带文字。 */
-
-.error-card-tag-tense { border-left-color: var(--gold); }
-.error-card-tag-agreement { border-left-color: var(--accent); }
-.error-card-tag-article { border-left-color: var(--info); }
-.error-card-tag-preposition { border-left-color: var(--focus-ring); }
-.error-card-tag-word-choice { border-left-color: var(--accent-ink); }
-.error-card-tag-word-form { border-left-color: var(--gold-ink); }
-.error-card-tag-clause { border-left-color: var(--ink2); }
-.error-card-tag-spelling { border-left-color: var(--err); }
-.error-card-tag-listening-detail { border-left-color: var(--control-line); }
-.error-card-tag-generic { border-left-color: var(--muted); }
 
 .error-card-announce {
   position: absolute;
@@ -85,7 +71,6 @@
 
 .error-card-cue {
   padding: 8px 12px;
-  border-left: 3px solid var(--accent);
   background: var(--surface-soft);
   border-radius: var(--r-sm);
   color: var(--ink);
@@ -129,6 +114,7 @@
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 .error-card-contrast-table thead th { color: var(--muted); font-size: var(--fs-xs); letter-spacing: .04em; }
@@ -147,7 +133,7 @@
   font-weight: 700;
 }
 
-.error-card-phonetic { color: var(--ink2); font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; }
+.error-card-phonetic { color: var(--ink2); font-family: 'Segoe UI', system-ui, sans-serif; }
 
 .error-card-tip { margin-top: 10px; color: var(--ink); font-weight: 600; }
 

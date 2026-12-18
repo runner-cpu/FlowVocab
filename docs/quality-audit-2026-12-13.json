@@ -1,0 +1,565 @@
+{
+  "date": "2026-12-13",
+  "timeZone": "Asia/Shanghai",
+  "measurement": {
+    "lighthouse": "13.8.0",
+    "display": {
+      "mobile": true,
+      "width": 412,
+      "height": 823,
+      "deviceScaleFactor": 1.75,
+      "disabled": false
+    },
+    "throttling": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "method": "simulate",
+    "order": [
+      "before",
+      "after",
+      "after",
+      "before",
+      "before",
+      "after",
+      "after",
+      "before",
+      "before",
+      "after",
+      "after",
+      "before",
+      "before",
+      "after"
+    ],
+    "units": "Lighthouse categories 0–100. Timing metrics in ms, except unitless CLS. JS bytes are Vite static imports, excluding dynamic imports. Precache sizes are uncompressed.",
+    "lcpBreakdownUnits": "Raw observed trace subparts, ms. Not the simulated timing fields of lighthouseRuns. Each array follows the same per-version run order."
+  },
+  "before": {
+    "assetDigest": "v3-fb03d7c87287",
+    "initialJsBytes": 399279,
+    "initialJsGzipBytes": 137120,
+    "extraStaticJsBytesByRoute": {
+      "Dashboard": 614773,
+      "ModulePage": 125426
+    },
+    "precacheAssets": 113,
+    "precacheBytes": 3361112,
+    "tests": {
+      "vitest": 524,
+      "python": 21,
+      "nodeRelease": 21
+    },
+    "lcpSelector": "div.adventure-home > header.mission-heading > div > h1",
+    "lighthouseRuns": [
+      {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 92,
+        "first-contentful-paint": 1207.4775,
+        "largest-contentful-paint": 1207.4775,
+        "total-blocking-time": 177.9955,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1402.4992
+      },
+      {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 92,
+        "first-contentful-paint": 1206.5925,
+        "largest-contentful-paint": 1206.5925,
+        "total-blocking-time": 179.8185,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1300.353
+      },
+      {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 92,
+        "first-contentful-paint": 1207.0738,
+        "largest-contentful-paint": 1207.0738,
+        "total-blocking-time": 176.5,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1457.2383
+      },
+      {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 92,
+        "first-contentful-paint": 1207.8512,
+        "largest-contentful-paint": 1207.8512,
+        "total-blocking-time": 87.5,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1348.0731
+      },
+      {
+        "performance": 99,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 92,
+        "first-contentful-paint": 1205.3188,
+        "largest-contentful-paint": 1205.3188,
+        "total-blocking-time": 127.0638,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1305.1624
+      },
+      {
+        "performance": 99,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 92,
+        "first-contentful-paint": 1206.5275,
+        "largest-contentful-paint": 1206.5275,
+        "total-blocking-time": 114,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1317.5743
+      },
+      {
+        "performance": 94,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 92,
+        "first-contentful-paint": 1203.2913,
+        "largest-contentful-paint": 1203.2913,
+        "total-blocking-time": 299.6582,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1561.8293
+      }
+    ],
+    "medians": {
+      "performance": 98,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 92,
+      "first-contentful-paint": 1206.5925,
+      "largest-contentful-paint": 1206.5925,
+      "total-blocking-time": 176.5,
+      "cumulative-layout-shift": 0,
+      "speed-index": 1348.0731
+    },
+    "homeLayoutPx": {
+      "390": {
+        "documentHeight": 5459,
+        "startTop": 1624
+      },
+      "1440": {
+        "documentHeight": 4033,
+        "startTop": 1370
+      }
+    },
+    "observedLcpBreakdown": [
+      {
+        "timeToFirstByte": 23.979,
+        "elementRenderDelay": 251.578
+      },
+      {
+        "timeToFirstByte": 25.053,
+        "elementRenderDelay": 196.962
+      },
+      {
+        "timeToFirstByte": 28.937,
+        "elementRenderDelay": 267.507
+      },
+      {
+        "timeToFirstByte": 22.889,
+        "elementRenderDelay": 234.717
+      },
+      {
+        "timeToFirstByte": 24.34,
+        "elementRenderDelay": 192.973
+      },
+      {
+        "timeToFirstByte": 24.531,
+        "elementRenderDelay": 209.581
+      },
+      {
+        "timeToFirstByte": 29.697,
+        "elementRenderDelay": 340.467
+      }
+    ]
+  },
+  "after": {
+    "assetDigest": "v3-ea41126ba01d",
+    "initialJsBytes": 381295,
+    "initialJsGzipBytes": 131579,
+    "extraStaticJsBytesByRoute": {
+      "Mistakes": 7542,
+      "Dashboard": 620602,
+      "ModulePage": 138325,
+      "SettingsPanel": 26700
+    },
+    "precacheAssets": 121,
+    "precacheBytes": 3385380,
+    "tests": {
+      "vitest": 568,
+      "python": 21,
+      "nodeRelease": 26
+    },
+    "lcpSelector": "div.mission-layout > article.practice-launcher > div.quest-card > img",
+    "lighthouseRuns": [
+      {
+        "performance": 94,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100,
+        "first-contentful-paint": 902.021,
+        "largest-contentful-paint": 1742.521,
+        "total-blocking-time": 266.9895,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1880.81
+      },
+      {
+        "performance": 79,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100,
+        "first-contentful-paint": 960,
+        "largest-contentful-paint": 1804.5,
+        "total-blocking-time": 859.5,
+        "cumulative-layout-shift": 0,
+        "speed-index": 2124.7157
+      },
+      {
+        "performance": 85,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100,
+        "first-contentful-paint": 902.367,
+        "largest-contentful-paint": 1352.367,
+        "total-blocking-time": 605.3165,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1810.4493
+      },
+      {
+        "performance": 88,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100,
+        "first-contentful-paint": 901.971,
+        "largest-contentful-paint": 1740.471,
+        "total-blocking-time": 464,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1897.8593
+      },
+      {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100,
+        "first-contentful-paint": 900.092,
+        "largest-contentful-paint": 1737.592,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1688.9268
+      },
+      {
+        "performance": 73,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100,
+        "first-contentful-paint": 961.712,
+        "largest-contentful-paint": 1351.424,
+        "total-blocking-time": 1792,
+        "cumulative-layout-shift": 0,
+        "speed-index": 2543.9415
+      },
+      {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100,
+        "first-contentful-paint": 902.607,
+        "largest-contentful-paint": 1352.607,
+        "total-blocking-time": 7,
+        "cumulative-layout-shift": 0,
+        "speed-index": 1466.8366
+      }
+    ],
+    "medians": {
+      "performance": 88,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "first-contentful-paint": 902.367,
+      "largest-contentful-paint": 1737.592,
+      "total-blocking-time": 464,
+      "cumulative-layout-shift": 0,
+      "speed-index": 1880.81
+    },
+    "homeLayoutPx": {
+      "320": {
+        "documentHeight": 3803,
+        "startTop": 275
+      },
+      "390": {
+        "documentHeight": 3741,
+        "startTop": 275
+      },
+      "641": {
+        "documentHeight": 3611,
+        "startTop": 348
+      },
+      "768": {
+        "documentHeight": 3590,
+        "startTop": 348
+      },
+      "820": {
+        "documentHeight": 3364,
+        "startTop": 348
+      },
+      "901": {
+        "documentHeight": 3235,
+        "startTop": 348
+      },
+      "1024": {
+        "documentHeight": 3336,
+        "startTop": 348
+      },
+      "1201": {
+        "documentHeight": 3455,
+        "startTop": 352
+      },
+      "1440": {
+        "documentHeight": 3614,
+        "startTop": 380
+      }
+    },
+    "observedLcpBreakdown": [
+      {
+        "timeToFirstByte": 4.906,
+        "resourceLoadDelay": 44.606,
+        "resourceLoadDuration": 6.265,
+        "elementRenderDelay": 1066.549
+      },
+      {
+        "timeToFirstByte": 6.688,
+        "resourceLoadDelay": 52.416,
+        "resourceLoadDuration": 7.811,
+        "elementRenderDelay": 1207.656
+      },
+      {
+        "timeToFirstByte": 4.829,
+        "resourceLoadDelay": 43.001,
+        "resourceLoadDuration": 7.439,
+        "elementRenderDelay": 1134.183
+      },
+      {
+        "timeToFirstByte": 4.211,
+        "resourceLoadDelay": 9.17,
+        "resourceLoadDuration": 5.431,
+        "elementRenderDelay": 1143.891
+      },
+      {
+        "timeToFirstByte": 4.921,
+        "resourceLoadDelay": 11.894,
+        "resourceLoadDuration": 4.919,
+        "elementRenderDelay": 902.468
+      },
+      {
+        "timeToFirstByte": 10.935,
+        "resourceLoadDelay": 84.78,
+        "resourceLoadDuration": 8.477,
+        "elementRenderDelay": 1380.35
+      },
+      {
+        "timeToFirstByte": 3.46,
+        "resourceLoadDelay": 28.616,
+        "resourceLoadDuration": 6.144,
+        "elementRenderDelay": 879.846
+      }
+    ]
+  },
+  "vocabulary": {
+    "total": 5805,
+    "shardBytes": 1859050,
+    "partOfSpeech": {
+      "noun": 3758,
+      "adj": 1000,
+      "adv": 217,
+      "verb": 776,
+      "other": 54
+    },
+    "withPhonetics": 5774,
+    "withEnglishExamples": 5729,
+    "withChineseExamples": 0,
+    "withPhrases": 0,
+    "separatePictureLessonsByLevel": [
+      61,
+      6,
+      4,
+      0,
+      1
+    ]
+  },
+  "axe": {
+    "version": "4.14.1",
+    "violations": 0,
+    "runs": [
+      "1440-bilingual",
+      "1440-dark-dashboard",
+      "1440-dark-home",
+      "1440-dark-mistakes",
+      "1440-dark-vocab",
+      "1440-light-dashboard",
+      "1440-light-home",
+      "1440-light-mistakes",
+      "1440-light-vocab",
+      "1440-picture",
+      "1440-settings-complete",
+      "1440-settings-empty",
+      "1440-settings-partial",
+      "320-bilingual",
+      "320-picture",
+      "320-settings-complete",
+      "320-settings-empty",
+      "320-settings-partial",
+      "390-bilingual",
+      "390-dark-dashboard",
+      "390-dark-home",
+      "390-dark-mistakes",
+      "390-dark-vocab",
+      "390-light-dashboard",
+      "390-light-home",
+      "390-light-mistakes",
+      "390-light-vocab",
+      "390-picture",
+      "390-settings-complete",
+      "390-settings-empty",
+      "390-settings-partial",
+      "cross-1440-switch",
+      "cross-320-switch",
+      "cross-390-switch",
+      "journey-has-due",
+      "journey-mistakes-open",
+      "journey-spelling",
+      "journey-summary",
+      "journey-wrong"
+    ]
+  },
+  "firstInstall": {
+    "chromium": "156.0.8078.4",
+    "scenarios": [
+      {
+        "width": 320,
+        "initialNavigations": 1,
+        "images": [
+          [
+            "neon-harbor-quest-768.webp",
+            "link"
+          ]
+        ],
+        "firstOfflineReload": true
+      },
+      {
+        "width": 390,
+        "initialNavigations": 1,
+        "images": [
+          [
+            "neon-harbor-quest-768.webp",
+            "link"
+          ]
+        ],
+        "firstOfflineReload": true
+      },
+      {
+        "width": 1440,
+        "initialNavigations": 1,
+        "images": [
+          [
+            "neon-harbor-quest-1280.webp",
+            "link"
+          ]
+        ],
+        "firstOfflineReload": true
+      }
+    ]
+  },
+  "curriculum": {
+    "units": {
+      "vocab": "base levels",
+      "grammar": "skill nodes",
+      "sentence": "question groups",
+      "listening": "dictation items",
+      "writing": "tasks",
+      "reading": "chapters"
+    },
+    "library": {
+      "vocab": 5,
+      "grammar": 15,
+      "sentence": 8,
+      "listening": 8,
+      "writing": 8,
+      "reading": 3
+    },
+    "byTrack": {
+      "primary": {
+        "vocab": 1,
+        "grammar": 1,
+        "sentence": 0,
+        "listening": 2,
+        "writing": 0,
+        "reading": 1
+      },
+      "middle-high": {
+        "vocab": 2,
+        "grammar": 6,
+        "sentence": 4,
+        "listening": 4,
+        "writing": 2,
+        "reading": 2
+      },
+      "advanced": {
+        "vocab": 3,
+        "grammar": 10,
+        "sentence": 3,
+        "listening": 6,
+        "writing": 5,
+        "reading": 2
+      },
+      "cet": {
+        "vocab": 5,
+        "grammar": 10,
+        "sentence": 8,
+        "listening": 8,
+        "writing": 5,
+        "reading": 3
+      }
+    },
+    "notSelectedByAnyTrack": {
+      "grammar": [
+        "relative-nonrestrictive",
+        "predicative-clause",
+        "participle",
+        "subjunctive-past",
+        "subjunctive-implied"
+      ],
+      "writing": [
+        "w-err-4"
+      ]
+    },
+    "readingNodes": [
+      {
+        "id": "ch1",
+        "nodes": 8,
+        "questionsOnChoices": 4
+      },
+      {
+        "id": "ch2",
+        "nodes": 8,
+        "questionsOnChoices": 3
+      },
+      {
+        "id": "ch3",
+        "nodes": 8,
+        "questionsOnChoices": 5
+      }
+    ]
+  }
+}

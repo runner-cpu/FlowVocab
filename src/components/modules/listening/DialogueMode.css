@@ -170,7 +170,7 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: var(--r-md);
-  border-left: 3px solid var(--info);
+  border: 1px solid var(--line);
   background: var(--surface-soft);
   color: var(--ink);
   font-size: var(--fs-base);

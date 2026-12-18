@@ -1,4 +1,4 @@
-// 遗忘曲线调度（SM-2 简化版）：间隔数组
+// 固定间隔复习，按连续答对次数选择档位。
 export const INTERVALS_DAYS = [1, 3, 7, 15, 30]
 
 export function qualityOf(correct: boolean, timeMs: number, medianMs: number): 0 | 1 | 2 {
@@ -8,10 +8,9 @@ export function qualityOf(correct: boolean, timeMs: number, medianMs: number): 0
 }
 
 export function nextInterval(prevInterval: number, quality: 0 | 1 | 2, successfulReviews = 0): number {
-  if (quality === 0) return INTERVALS_DAYS[0]
-  // 从 1/3/7 起步，之后按 2 倍增长
-  if (successfulReviews <= 0 || prevInterval <= 0) return INTERVALS_DAYS[0]
-  return Math.min(prevInterval * 2, 30)
+  // 按本次答题前的连续成功次数排期，不改变旧记录已有的到期日。
+  if (quality === 0 || prevInterval <= 0 || successfulReviews <= 0) return INTERVALS_DAYS[0]
+  return INTERVALS_DAYS[Math.min(Math.floor(successfulReviews), INTERVALS_DAYS.length - 1)]
 }
 
 export function nextStatus(

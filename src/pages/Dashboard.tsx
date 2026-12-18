@@ -20,6 +20,11 @@ import { dayKey } from '../engine/forget'
 import { isModuleAvailable } from '../data/curriculum'
 
 export default function Dashboard() {
+  const reviewDue = useUI(s => s.reviewDue)
+  const reviewWord = useCallback(async (wordId: string) => {
+    const level = await findStoredWordLevel(wordId).catch(() => null)
+    if (useUI.getState().page === 'dashboard') useUI.getState().reviewWord(wordId, level ?? undefined)
+  }, [])
   const profile = useProgress((s) => s.profile)
   const planet = useProgress((s) => s.planet)
   const storedDaily = useProgress((s) => s.daily)
@@ -33,19 +38,19 @@ export default function Dashboard() {
   const [range, setRange] = useState<7 | 30 | 90>(90)
   const [selected, setSelected] = useState<ModuleKey | null>(null)
   const radarEntries = (Object.entries(radar ?? {}) as [ModuleKey, number][]).sort((a, b) => b[1] - a[1])
-  const strongest = radarEntries[0]
   const availableEntries = radarEntries.filter(([module]) => isModuleAvailable(track, module))
+  const strongest = availableEntries[0]
   const weakest = availableEntries[availableEntries.length - 1]
-  const isFirstStudy = radarEntries.length === 0 || radarEntries.every(([, value]) => value === 0)
-  const selectModule = useCallback((module: ModuleKey) => { setSelected(module); go(module) }, [go])
-  const reviewWord = useCallback(async (wordId: string) => {
-    const level = await findStoredWordLevel(wordId).catch(() => null)
-    useUI.getState().reviewWord(wordId, level ?? undefined)
-  }, [])
+  const isFirstStudy = availableEntries.every(([, value]) => value === 0)
+  const selectModule = useCallback((module: ModuleKey) => {
+    if (!isModuleAvailable(track, module)) return
+    setSelected(module)
+    go(module)
+  }, [go, track])
   const reviewLoad = useMemo(() => {
     const day = 86400000
     return [
-      { label: '今日到期', value: userWords.filter((word) => word.nextReview <= now).length, tone: 'coral' },
+      { label: '今日到期', value: new Set(userWords.filter(word => word.nextReview <= now).map(word => word.wordId)).size, tone: 'coral' },
       { label: '未来 3 天', value: userWords.filter((word) => word.nextReview > now && word.nextReview <= now + 3 * day).length, tone: 'blue' },
       { label: '已掌握', value: userWords.filter((word) => word.status === 'mastered').length, tone: 'mint' }
     ]
@@ -75,7 +80,7 @@ export default function Dashboard() {
         <div className="card chart-interactive">
           <div className="card-title"><Target size={16} /> 六维能力雷达 <span className="chart-hint">点击维度进入训练</span></div>
           <RadarChart onModuleSelect={selectModule} />
-          <div className="radar-links">{radarEntries.map(([module, value]) => <button key={module} className={selected === module ? 'active' : ''} onClick={() => { setSelected(module); go(module) }}><span style={{ background: MODULE_META[module].color }} />{MODULE_META[module].name.split('·')[0]}<strong>{value}%</strong></button>)}</div>
+          <div className="radar-links">{availableEntries.map(([module, value]) => <button key={module} className={selected === module ? 'active' : ''} onClick={() => { setSelected(module); go(module) }}><span style={{ background: MODULE_META[module].color }} />{MODULE_META[module].name.split('·')[0]}<strong>{value}%</strong></button>)}</div>
         </div>
         <div className="card">
           <div className="card-title"><span className="title-orb" />词汇星球</div>
@@ -92,12 +97,11 @@ export default function Dashboard() {
             as={due ? 'button' : 'div'}
             disabled={due ? item.value === 0 : undefined}
             className={`review-load-item ${item.tone}`}
-            onClick={due && item.value > 0 ? () => go('vocab') : undefined}
-            aria-label={due ? `今日到期 ${item.value} 个词${item.value > 0 ? '，开始复习' : ''}` : undefined}
+            onClick={due && item.value > 0 ? reviewDue : undefined}
           >
             <span>{item.label}</span>
-            <strong>{item.value}</strong>
-            <small>{due ? (item.value > 0 ? '点击开始复习' : '暂无到期') : item.label === '未来 3 天' ? '提前预览' : '稳固记忆'}</small>
+            <strong>{item.value}{due && <span className="sr-only"> 个词</span>}</strong>
+            <small>{due ? (item.value > 0 ? '开始复习' : '暂无到期') : item.label === '未来 3 天' ? '提前预览' : '稳固记忆'}</small>
           </SpotlightCard>
         })}</div>
       </div>
