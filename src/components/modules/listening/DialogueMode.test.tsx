@@ -89,7 +89,7 @@ describe('DialogueMode', () => {
     expect(document.activeElement).not.toBe(input)
   })
 
-  it('speaks the hero line through speech synthesis when available', () => {
+  it('speaks the current question sentence through speech synthesis when available', () => {
     const spoken: string[] = []
     vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak: vi.fn((utterance: { text: string }) => spoken.push(utterance.text)) })
     class FakeUtterance {
@@ -104,8 +104,8 @@ describe('DialogueMode', () => {
     }
     vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance)
     render(<DialogueMode scene={scene} />)
-    fireEvent.click(screen.getByRole('button', { name: '播放示范' }))
-    expect(spoken).toEqual([scene.heroLine])
+    fireEvent.click(screen.getByRole('button', { name: '播放本题示范' }))
+    expect(spoken).toEqual([scene.questions[0].spoken])
   })
 
   it('scores a typed answer through the real engine and highlights every token', () => {

@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).parent))
-from import_words import regenerate
+from import_words import normalize_phonetic, rank, regenerate
 
 class ImportWordsTest(unittest.TestCase):
     def test_generates_normalized_ecdict_shards_with_inferred_pos_and_aliases(self):
@@ -21,6 +21,7 @@ class ImportWordsTest(unittest.TestCase):
                     {'word': ' alpha ', 'phonetic': '', 'translation': 'n. duplicate', 'pos': '', 'tag': 'cet6', 'frq': '1'},
                     {'word': 'Absorb', 'phonetic': 'b', 'translation': 'vt. absorb', 'pos': '', 'tag': 'cet6', 'frq': '3'},
                     {'word': 'Able', 'phonetic': 'c', 'translation': 'a. able', 'pos': '', 'tag': 'cet4', 'frq': '4'},
+                    {'word': 'Apple', 'phonetic': 'әpl', 'translation': 'n. apple', 'pos': '', 'tag': 'gk', 'frq': '2695'},
                 ])
             legacy = root / 'legacy.json'
             legacy.write_text(json.dumps([{'id': 'old-alpha', 'word': 'alpha'}]), encoding='utf-8')
@@ -28,13 +29,27 @@ class ImportWordsTest(unittest.TestCase):
             total, coverage = regenerate(source, legacy, output, minimum=0)
             manifest = json.loads((output / 'manifest.json').read_text(encoding='utf-8'))
             generated = [word for level in range(5) for word in json.loads((output / f'level-{level}.json').read_text(encoding='utf-8'))]
-            self.assertEqual(total, 3)
+            self.assertEqual(total, 4)
             self.assertGreaterEqual(coverage, 99)
             self.assertEqual(sum(manifest['counts']), total)
             self.assertEqual(len(generated), len({word['word'] for word in generated}))
             self.assertTrue(all(word['id'].startswith('ecdict-') for word in generated))
             self.assertEqual(next(word for word in generated if word['word'] == 'alpha')['legacyIds'], ['old-alpha'])
-            self.assertEqual({word['word']: word['pos'] for word in generated}, {'able': 'adj', 'absorb': 'verb', 'alpha': 'noun'})
+            self.assertEqual({word['word']: word['pos'] for word in generated}, {'able': 'adj', 'absorb': 'verb', 'alpha': 'noun', 'apple': 'noun'})
+            apple = next(word for word in generated if word['word'] == 'apple')
+            self.assertEqual(apple['level'], 0)
+            self.assertEqual(apple['phonetic'], 'əpl')
+
+
+    def test_frequency_rank_is_ascending_and_unknown_frequency_is_last(self):
+        common = {'word': 'common', 'tag': 'cet4', 'frq': '12'}
+        rare = {'word': 'rare', 'tag': 'cet4', 'frq': '9000'}
+        unknown = {'word': 'unknown', 'tag': 'cet4', 'frq': '0'}
+        self.assertLess(rank(common), rank(rare))
+        self.assertLess(rank(rare), rank(unknown))
+
+    def test_normalizes_cyrillic_lookalikes_in_phonetics(self):
+        self.assertEqual(normalize_phonetic("'әb' є"), "'əb' e")
 
     def test_preserves_mapping_aliases_across_regeneration(self):
         with tempfile.TemporaryDirectory() as temp:

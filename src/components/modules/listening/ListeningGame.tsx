@@ -300,12 +300,27 @@ export default function ListeningGame({ items = LISTENING_ITEMS }: { items?: Lis
     selectMode(target.id)
     tabRefs.current[target.id]?.focus()
   }
-  function openScene(questionId: string, result: DialogueMatchResult) {
-    // 只记录本轮已通过的题目 id，不触发任何数据库写入。
-    if (result.stars <= 0) return
-    setPassedDialogueIds(current => (current.has(questionId) ? current : new Set(current).add(questionId)))
+  function openScene(questionId: string, result: DialogueMatchResult, timeMs: number, transcript: string) {
+    const question = DIALOGUE_SCENES.flatMap(scene => scene.questions).find(candidate => candidate.id === questionId)
+    const correct = result.stars >= 2
+    // 语音陪练与听写共用进度写入：XP、错题本、每日统计和恢复后的状态不再只存在内存。
+    void answer({
+      module: 'listening',
+      correct,
+      timeMs: Math.max(1, timeMs),
+      mistake: {
+        module: 'listening',
+        contentId: questionId,
+        prompt: question?.prompt ?? questionId,
+        chosen: transcript,
+        correctAnswer: question?.spoken,
+        tag: 'listening-detail',
+        explain: result.feedbackZh.join(' ')
+      }
+    })
+    if (result.stars > 0) setPassedDialogueIds(current => (current.has(questionId) ? current : new Set(current).add(questionId)))
     // 语音陪练同样计入听力章节：每题一次作答，够门槛后由章节壳统一结算。
-    tally.current = { total: tally.current.total + 1, correct: tally.current.correct + (result.stars >= 2 ? 1 : 0) }
+    tally.current = { total: tally.current.total + 1, correct: tally.current.correct + (correct ? 1 : 0) }
     chapterResult.report(tally.current.total, tally.current.correct)
   }
   const dialogueScene: DialogueScene = DIALOGUE_SCENES.find(candidate => candidate.id === dialogueSceneId) ?? DIALOGUE_SCENES[0]

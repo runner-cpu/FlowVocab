@@ -112,15 +112,16 @@ describe('listening mode tabs', () => {
       expect(screen.getByText(/星级 3 \/ 3/)).toBeInTheDocument()
       if (question !== scene.questions[1]) fireEvent.click(screen.getByRole('button', { name: '下一题' }))
     }
-    // 2 / 5 题通过 → 40% → 1 星，进度只来自组件状态，没有任何存储写入。
+    // 2 / 5 题通过 → 40% → 1 星；每次陪练答案都写入统一进度链路。
     expect(screen.getByLabelText(/场景进度/)).toHaveAttribute('aria-label', '场景进度 1 星')
     expect(useProgress.getState().passListening).not.toHaveBeenCalled()
-    expect(useProgress.getState().answer).not.toHaveBeenCalled()
+    expect(useProgress.getState().answer).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(useProgress.getState().answer).mock.calls[0][0]).toMatchObject({ module: 'listening', correct: true, mistake: { contentId: scene.questions[0].id } })
     fireEvent.click(screen.getByRole('tab', { name: '听写练习' }))
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'listening-panel-dictation')
     fireEvent.click(screen.getByRole('button', { name: 'opens.' }))
-    expect(useProgress.getState().answer).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(useProgress.getState().answer).mock.calls[0][0]).toMatchObject({ module: 'listening', correct: true })
+    expect(useProgress.getState().answer).toHaveBeenCalledTimes(3)
+    expect(vi.mocked(useProgress.getState().answer).mock.calls[2][0]).toMatchObject({ module: 'listening', correct: true })
     fireEvent.click(screen.getByRole('tab', { name: '语音陪练' }))
     expect(screen.getByLabelText('场景进度 1 星')).toBeInTheDocument()
   })

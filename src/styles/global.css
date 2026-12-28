@@ -1223,7 +1223,7 @@ textarea.essay:focus { border-color: var(--accent-ink); }
 /* 可点的复习负担卡片：给出明确的可交互反馈，禁用态保持安静。 */
 button.review-load-item { text-align: left; cursor: pointer; font: inherit; transition: transform var(--dur) var(--ease-standard), border-color var(--dur) var(--ease-standard), box-shadow var(--dur) var(--ease-standard); }
 button.review-load-item:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent-light); }
-button.review-load-item:focus-visible { outline: 3px solid rgba(22,184,138,.3); outline-offset: 2px; }
+button.review-load-item:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 button.review-load-item:disabled { cursor: default; }
 
 .review-load-item.blue { border-color: rgba(59,130,246,.22); background: rgba(59,130,246,.06); }

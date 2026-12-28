@@ -1,4 +1,4 @@
-.vocab-mission button:focus-visible, .vocab-mission input:focus-visible, .vocab-mission h2:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.vocab-mission button:focus-visible, .vocab-mission input:focus-visible, .vocab-mission h2:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
 .mission-route { display: grid; grid-template-columns: repeat(var(--stops), minmax(0, 1fr)); gap: 5px; list-style: none; margin: 10px 0 4px; padding: 0; }
 .mission-route li { height: 12px; background: var(--line); border-radius: var(--r-sm); position: relative; }
 .mission-route li.reached { background: var(--accent); }

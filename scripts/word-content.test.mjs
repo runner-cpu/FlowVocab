@@ -19,6 +19,15 @@ test('reports optional lexical content coverage without treating whitespace as d
   })
 })
 
+test('rejects mixed-script phonetics and unsafe example text', () => {
+  const { shards, manifest } = fixture()
+  shards[0][0].phonetic = 'ә-test'
+  assert.throws(() => inspectWordShards(manifest, shards), /unsafe example or mixed-script/)
+  shards[0][0].phonetic = ''
+  shards[0][0].example = 'This sentence contains sexual content.'
+  assert.throws(() => inspectWordShards(manifest, shards), /unsafe example or mixed-script/)
+})
+
 test('detects per-level count errors and misplaced records even when the overall count matches', () => {
   const { shards, manifest } = fixture()
   assert.throws(() => inspectWordShards({ ...manifest, counts: [2, 0, 1, 1, 1] }, shards), /shard 0/)

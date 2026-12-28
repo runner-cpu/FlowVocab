@@ -66,6 +66,16 @@ it('does not request storage again when the panel remounts or the store re-initi
   expect(persist).toHaveBeenCalledTimes(0)
 })
 
+it('isolates background siblings with inert and restores them on close', () => {
+  const background = document.createElement('main')
+  document.body.append(background)
+  const { unmount } = render(<SettingsPanel onClose={() => undefined} />)
+  expect(background).toHaveAttribute('inert')
+  unmount()
+  expect(background).not.toHaveAttribute('inert')
+  background.remove()
+})
+
 it('traps focus, closes on Escape, and restores the settings opener', () => {
   const opener = document.createElement('button'); document.body.append(opener); opener.focus()
   const close = vi.fn(); render(<SettingsPanel onClose={close} opener={opener} />)

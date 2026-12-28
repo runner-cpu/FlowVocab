@@ -18,8 +18,31 @@ export default function SettingsPanel({ onClose, opener }: { onClose: () => void
   const [message, setMessage] = useState<string | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLElement>(null)
-  const close = () => { onClose(); opener?.focus() }
+  const inerted = useRef<{ element: HTMLElement; hadAttribute: boolean }[]>([])
+  const restoreBackground = () => {
+    for (const { element, hadAttribute } of inerted.current) {
+      if (!hadAttribute) element.removeAttribute('inert')
+    }
+    inerted.current = []
+  }
+  const close = () => { restoreBackground(); onClose(); opener?.focus() }
 
+  useEffect(() => {
+    const backdrop = dialog.current?.parentElement
+    if (!backdrop) return
+    // The real app renders the modal as a direct child of .app. Tests and
+    // embedders may wrap it in a render container, so climb to a safe sibling
+    // boundary instead of assuming a single DOM shape.
+    let boundary = backdrop
+    while (boundary.parentElement && boundary.parentElement !== document.body && !boundary.parentElement.classList.contains('app')) {
+      boundary = boundary.parentElement
+    }
+    const host = boundary.parentElement ?? document.body
+    const siblings = Array.from(host.children).filter((node): node is HTMLElement => node !== boundary)
+    inerted.current = siblings.map((element) => ({ element, hadAttribute: element.hasAttribute('inert') }))
+    for (const element of siblings) element.setAttribute('inert', '')
+    return restoreBackground
+  }, [])
   useEffect(() => { dialog.current?.querySelector<HTMLElement>('button, input:not([hidden])')?.focus() }, [])
   useEffect(() => {
     const previousOverflow = document.body.style.overflow

@@ -1,39 +1,43 @@
 import { createHash } from 'node:crypto'
-import { readdir, readFile, writeFile } from 'node:fs/promises'
-import { join, relative, resolve, sep } from 'node:path'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const templatePath = resolve(root, 'public/sw.js')
 
-async function walk(directory) {
-  const files = []
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name)
-    if (entry.isDirectory()) files.push(...await walk(path))
-    else files.push(path)
-  }
-  return files
-}
-
 function toUrl(path) {
   return './' + path.split(sep).join('/')
 }
 
-function isPrecacheAsset(path) {
-  const normalized = path.replaceAll(sep, '/')
-  if (normalized === 'index.html' || normalized === 'manifest.webmanifest') return true
-  if (normalized.startsWith('assets/') || normalized.startsWith('icons/')) {
-    return /\.(?:js|css|webp|svg|woff2?|png|avif)$/i.test(normalized)
+function isSafeAssetPath(path) {
+  const normalized = String(path || '').replaceAll('\\', '/')
+  return normalized && !normalized.startsWith('../') && !normalized.includes('/../') && !normalized.startsWith('/')
+}
+
+function addManifestEntry(manifest, key, files) {
+  if (!key || !manifest[key]) return
+  const entry = manifest[key]
+  if (entry.file && isSafeAssetPath(entry.file)) files.add(entry.file)
+  for (const asset of [...(entry.css || []), ...(entry.assets || [])]) {
+    if (isSafeAssetPath(asset)) files.add(asset)
   }
-  return false
+  for (const imported of entry.imports || []) addManifestEntry(manifest, imported, files)
+}
+
+async function initialPrecacheAssets(distDirectory) {
+  const manifestPath = join(distDirectory, '.vite', 'manifest.json')
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const files = new Set(['index.html', 'manifest.webmanifest'])
+  // Only the entry module graph belongs to the install-time shell. Route chunks,
+  // chart code and illustrations are cached when the learner actually visits them.
+  addManifestEntry(manifest, 'index.html', files)
+  for (const icon of ['icons/flowvocab-icon.svg', 'icons/apple-touch-icon.png']) files.add(icon)
+  return [...files].filter(isSafeAssetPath).sort()
 }
 
 export async function buildServiceWorker(distDirectory = resolve(root, 'dist')) {
-  const files = (await walk(distDirectory))
-    .map(path => relative(distDirectory, path))
-    .filter(isPrecacheAsset)
-    .sort()
+  const files = await initialPrecacheAssets(distDirectory)
   const digest = createHash('sha256')
   for (const path of files) {
     digest.update(path.replaceAll(sep, '/'))

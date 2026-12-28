@@ -60,6 +60,17 @@ describe('track curriculum', () => {
     expect(new Set(TRACK_CURRICULUM.primary.content.grammar)).toEqual(new Set(['tense-basic']))
   })
 
+  it('connects the advanced grammar tails and the fourth writing error task', () => {
+    const advanced = new Set(TRACK_CURRICULUM.advanced.content.grammar)
+    const cet = new Set(TRACK_CURRICULUM.cet.content.grammar)
+    for (const id of ['relative-nonrestrictive', 'predicative-clause', 'participle', 'subjunctive-past', 'subjunctive-implied']) {
+      expect(advanced.has(id)).toBe(true)
+      expect(cet.has(id)).toBe(true)
+    }
+    expect(TRACK_CURRICULUM.advanced.content.writing).toContain('w-err-4')
+    expect(TRACK_CURRICULUM.cet.content.writing).toContain('w-err-4')
+  })
+
   it('keeps every referenced content id present in its source library', () => {
     for (const [track, curriculum] of Object.entries(TRACK_CURRICULUM)) {
       for (const [module, ids] of Object.entries(curriculum.content)) {

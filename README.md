@@ -2,7 +2,19 @@
 
 **从 5 道英语题开始。** 想在课间认几个词、通勤时练听音，或在电脑上练拼写，可以直接打开微光港。无需注册，答完一题就保存进度。回来时，首页会告诉你有多少词到期、多少题需要回练。
 
-[在线版](https://runner-cpu.github.io/FlowVocab/) · [运行当前源码](#快速开始) · [手机界面](docs/screenshots/home-mobile.png) · [项目审计与改进记录](docs/quality-audit-2026-12-13.md)
+[在线版](https://runner-cpu.github.io/FlowVocab/) · [运行当前源码](#快速开始) · [手机界面](docs/screenshots/home-mobile.png) · [项目审计与改进记录](docs/quality-audit-2026-12-13.md) · [本轮优化发布记录](docs/optimization-release-2026-12-13.md)
+
+## 2026-12 优化摘要
+
+本轮基于项目审计与竞品对标，优先完成了不破坏既有学习记录的 P0/P1 修复：
+
+- **词库止血**：修正 ECDICT `frq` 排序方向；未知频率不再被当作最高频；删除 3 个明显拼写错误词；92 个基础/图卡词固定进入初级档，并保留旧词条 ID 映射。
+- **内容安全门禁**：例句过滤明确的成人、辱骂和高风险内容，排除 Bush、Taylor Swift、Telegram 等专有名词误匹配；音标统一清理混入的西里尔字母。
+- **离线首装更轻**：Service Worker 从“遍历全部构建资源”改为只预缓存 Vite 首屏依赖图、字体、图标和入口文件；本轮生产构建为 10 个首装资源，训练模块、图表和插画改为访问后运行时缓存。
+- **学习闭环**：高级语法尾节点与第四个写作改错任务重新接入路线；语音陪练现在朗读当前题目句，并将 XP、错题、每日统计和会话进度写入统一进度链路。
+- **可访问性与安装体验**：设置弹窗隔离背景焦点、恢复原焦点，统一高对比焦点环；安装提示在应用启动时即监听，避免 `beforeinstallprompt` 因懒加载设置面板而丢失。
+
+当前仍有意暂缓 FSRS、多词书/Anki 导入、WebDAV/Gist 同步、BYOK AI 和完整英文分级阅读，先确保静态部署、离线数据和现有进度迁移稳定。
 
 ![微光港桌面首页。左侧选择题量和题型，右侧显示今日进度、复习和错题入口。](docs/screenshots/home-desktop.png)
 
@@ -94,9 +106,9 @@ npm run preview
 
 | 数据 | 来源 | 规模 | 许可证 |
 |---|---|---|---|
-| 词汇词库 | 固定版本 ECDICT（由导入脚本生成） | 5805 词，五级分片 | MIT（见 THIRD_PARTY_NOTICES.md） |
-| 例句 | Tatoeba 英文句对导出（逐词匹配、逐句可溯源） | 5729/5805 词各 1 句 | CC-BY 2.0 FR（见 THIRD_PARTY_NOTICES.md） |
-| 小学图卡教案 | 自编简明释义、双语例句与搭配，匹配现有插画 | 72 组，首档 61 组 | 教案 MIT，图片来源见 [素材说明](docs/ASSET_PROVENANCE.md) |
+| 词汇词库 | 固定版本 ECDICT（由导入脚本生成） | 5,822 词，五级分片 | MIT（见 THIRD_PARTY_NOTICES.md） |
+| 例句 | Tatoeba 英文句对导出（逐词匹配、逐句可溯源） | 5740/5822 词各 1 句 | CC-BY 2.0 FR（见 THIRD_PARTY_NOTICES.md） |
+| 小学图卡教案 | 自编简明释义、双语例句与搭配，匹配现有插画 | 72 组，首档 72 组 | 教案 MIT，图片来源见 [素材说明](docs/ASSET_PROVENANCE.md) |
 | 界面字体 | Outfit（本地打包 woff2） | 2 个子集 | SIL OFL 1.1（见 public/licenses/outfit-OFL.txt） |
 | 语法/句型 | 公开英语语法规则（自建） | — | — |
 | 听力/阅读/对话树 | 自编原创示例 | — | — |
@@ -116,9 +128,9 @@ python scripts/add_examples.py
 node scripts/validate-content.mjs
 ```
 
-导入器优先排列带 CET4 标签的词，再按 `frq` 和拼写排序，等分为五档。当前每档 1,161 词。学段控制基础选词范围，各路线共享学习进度。原始五档共 5,805 词，尚未逐词完成学段审校。
+导入器先固定 92 个基础/图卡词，再按 CET4 优先、`frq` 频率排名和拼写排序；`frq=0` 视为未知频率，排在已知频率之后。当前五档为 1,165 / 1,165 / 1,164 / 1,164 / 1,164 词，旧 ID 别名用于迁移已有本地进度。
 
-小学普通词汇题从已加载的图卡词中选取，使用 [72 组独立教案](src/data/pictureLessons.ts)。五档分别匹配 61、6、4、0、1 组。主动复习和错题重练可以遇到其他路线的非图卡词。教案保留正式词条 ID，原始 JSON 的中文例句和搭配统计不含这一层。
+小学普通词汇题从已加载的图卡词中选取，使用 [72 组独立教案](src/data/pictureLessons.ts)。五档分别匹配 72、0、0、0、0 组。主动复习和错题重练可以遇到其他路线的非图卡词。教案保留正式词条 ID，原始 JSON 的中文例句和搭配统计不含这一层。
 
 `node scripts/validate-content.mjs` 会检查各档数量、词条归属、拼写与 ID 唯一性，并统计音标、中英文例句和搭配覆盖情况。`npm run test:run` 还会检查图卡与词条、插画、教案的对应关系，以及例句和搭配是否包含目标单词。
 
@@ -261,14 +273,16 @@ FlowVocab/
 
 ### ECDICT replacement procedure
 
-The checked-in lexical payload contains 5,805 stable ECDICT IDs and five
+The checked-in lexical payload contains 5,822 stable ECDICT IDs and five
 difficulty levels. Its phonetics and meanings are regenerated from the cached
 ECDICT snapshot at commit
 bc015ed2e24a7abef49fc6dbbb7fe32c1dadaf8b. Run
 python scripts/import_words.py to reproduce it. The importer currently emits
-5,805 words, uses 5,774 available phonetics, and leaves 31 phonetics empty;
+5,822 words, uses 5,793 available phonetics, and leaves 29 phonetics empty;
 it never invents missing pronunciation data and does not copy the unlicensed
-legacy phrases. See THIRD_PARTY_NOTICES.md for the exact ECDICT MIT notice.
+legacy phrases. Tatoeba contributes 5,740 filtered English examples; Chinese
+translations remain intentionally empty until a clearly licensed bilingual
+source is selected. See THIRD_PARTY_NOTICES.md for the exact ECDICT MIT notice.
 
 ---
 

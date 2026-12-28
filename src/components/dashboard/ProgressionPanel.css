@@ -17,7 +17,7 @@
 .daily-chest > svg { color: var(--accent); }
 .daily-chest small { color: var(--ink2); font-size: var(--fs-sm); }
 .daily-chest button { margin-top: 3px; }
-.progression-panel button:focus-visible, .save-status button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.progression-panel button:focus-visible, .save-status button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 .progression-title { font-size: var(--fs-md); display: flex; align-items: center; gap: 8px; margin: 20px 0 12px; }
 .achievement-wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .achievement-tile { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; }

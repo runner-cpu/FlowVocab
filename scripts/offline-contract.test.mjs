@@ -5,8 +5,8 @@ import { test } from 'node:test'
 const source = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
 const generator = readFileSync(new URL('./build-service-worker.mjs', import.meta.url), 'utf8')
 
-test('precaches the locally bundled fonts the app loads offline', () => {
-  assert.match(generator, /woff2\?/)
+test('precaches the Vite entry dependency graph for the offline shell', () => {
+  assert.match(generator, /entry\.assets/)
 })
 
 test('documents that only the shell and downloaded shards are offline', () => {

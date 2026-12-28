@@ -1,4 +1,8 @@
 const hasText = value => typeof value === 'string' && value.trim().length > 0
+const blockedExamplePattern = /\b(?:fuck(?:ed|ing|s)?|shit(?:ty|s)?|bitch(?:es)?|cunt|whore|slut|porn(?:ography)?|rape(?:d|s|ist)?|suicid(?:e|al)|molest(?:ed|s|ation)?|sexual(?:ly)?|nude|naked|genocide|terrorist|terrorism)\b/i
+const properNamePattern = /\b(?:bush|swift|telegram|taylor|google|microsoft|facebook|twitter)\b/i
+const hasSafePhonetic = value => !hasText(value) || !/[\u0400-\u04ff]/.test(value)
+const hasSafeExample = value => !hasText(value) || (!blockedExamplePattern.test(value) && !properNamePattern.test(value))
 
 /** Validate each file against the same level boundaries used by the offline word bank. */
 export function inspectWordShards(manifest, shards) {
@@ -12,6 +16,9 @@ export function inspectWordShards(manifest, shards) {
   if (!words.length || words.length !== manifest.total) throw new Error('manifest counts do not match shards')
   if (words.some(word => word.source !== 'ecdict' || !hasText(word.id) || !hasText(word.word) || !hasText(word.meaning) || !Array.isArray(word.tags))) {
     throw new Error('word shard has unlicensed or incomplete data')
+  }
+  if (words.some(word => !hasSafePhonetic(word.phonetic) || !hasSafeExample(word.example))) {
+    throw new Error('word shard contains an unsafe example or mixed-script phonetic')
   }
   const spellings = new Set(words.map(word => word.word.trim().toLowerCase().replace(/\s+/g, ' ')))
   const ids = new Set(words.map(word => word.id))

@@ -1,13 +1,41 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { test } from 'node:test'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildServiceWorker } from './build-service-worker.mjs'
 
 const source = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
 const generator = readFileSync(new URL('./build-service-worker.mjs', import.meta.url), 'utf8')
 
-test('precaches the locally bundled fonts the app loads offline', () => {
-  assert.match(generator, /woff2\?/)
+test('derives the install shell from the Vite entry graph and keeps route chunks runtime-only', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'flowvocab-sw-'))
+  try {
+    await mkdir(join(root, '.vite'), { recursive: true })
+    await mkdir(join(root, 'assets'), { recursive: true })
+    await mkdir(join(root, 'icons'), { recursive: true })
+    const manifest = {
+      'index.html': { file: 'assets/index.js', imports: ['_react.js'], css: ['assets/index.css'], assets: ['assets/font.woff2'], dynamicImports: ['src/pages/Dashboard.tsx'] },
+      '_react.js': { file: 'assets/react.js', imports: ['_data.js'] },
+      '_data.js': { file: 'assets/data.js' },
+      'src/pages/Dashboard.tsx': { file: 'assets/Dashboard.js' }
+    }
+    await writeFile(join(root, '.vite', 'manifest.json'), JSON.stringify(manifest))
+    for (const file of ['index.html', 'manifest.webmanifest', 'assets/index.js', 'assets/index.css', 'assets/react.js', 'assets/data.js', 'assets/font.woff2', 'assets/Dashboard.js', 'icons/flowvocab-icon.svg', 'icons/apple-touch-icon.png']) {
+      await writeFile(join(root, file), file)
+    }
+    const result = await buildServiceWorker(root)
+    assert.deepEqual(result.files, [
+      'assets/data.js', 'assets/font.woff2', 'assets/index.css', 'assets/index.js', 'assets/react.js',
+      'icons/apple-touch-icon.png', 'icons/flowvocab-icon.svg', 'index.html', 'manifest.webmanifest'
+    ])
+    assert.ok(!result.files.includes('assets/Dashboard.js'))
+    assert.match(await readFile(join(root, 'sw.js'), 'utf8'), /flowvocab-shell-v3-/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 function worker(workerSource = source, overrides = {}) {
   const handlers = {}, removed = [], opened = [], activations = []

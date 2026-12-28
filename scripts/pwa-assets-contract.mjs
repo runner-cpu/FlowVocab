@@ -15,15 +15,20 @@ const run = (directory) => {
 
 const fixture = await mkdtemp(join(tmpdir(), 'flowvocab-pwa-'))
 try {
+  await mkdir(join(fixture, '.vite'), { recursive: true })
   await mkdir(join(fixture, 'assets'), { recursive: true })
   await mkdir(join(fixture, 'icons'), { recursive: true })
   await mkdir(join(fixture, 'data', 'words'), { recursive: true })
+  await writeFile(join(fixture, '.vite', 'manifest.json'), JSON.stringify({
+    'index.html': { file: 'assets/app-abc123.js', css: ['assets/style-def456.css'] }
+  }))
   await writeFile(join(fixture, 'index.html'), '<html></html>')
   await writeFile(join(fixture, 'manifest.webmanifest'), '{}')
   await writeFile(join(fixture, 'assets', 'app-abc123.js'), 'console.log(1)')
   await writeFile(join(fixture, 'assets', 'style-def456.css'), 'body{}')
   await writeFile(join(fixture, 'assets', 'scene-789.webp'), 'webp')
   await writeFile(join(fixture, 'icons', 'flowvocab-icon.svg'), '<svg/>')
+  await writeFile(join(fixture, 'icons', 'apple-touch-icon.png'), 'png')
   await writeFile(join(fixture, 'data', 'words', 'level-0.json'), '[]')
 
   run(fixture)
@@ -31,7 +36,7 @@ try {
   assert.match(first, /flowvocab-shell-v\d+-[a-f0-9]{12}/)
   assert.match(first, /\.\/assets\/app-abc123\.js/)
   assert.match(first, /\.\/assets\/style-def456\.css/)
-  assert.match(first, /\.\/assets\/scene-789\.webp/)
+  assert.doesNotMatch(first, /\.\/assets\/scene-789\.webp/)
   assert.match(first, /caches\.keys\(\)/)
   assert.match(first, /staleWhileRevalidate/)
   assert.doesNotMatch(first, /__FLOWVOCAB_/)

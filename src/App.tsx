@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Sprout } from 'lucide-react'
 import { useProgress } from './store/progressStore'
+import './hooks/useInstallPrompt'
 import { useUI, type PageKey } from './store/gameStore'
 import TopBar from './components/layout/TopBar'
 import FeedbackFx from './components/game/FeedbackFx'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 
 /** Chrome / Edge 在可安装时派发的事件；TS 的 DOM lib 还没有内置这个类型。 */
 interface InstallPromptEvent extends Event {
@@ -14,12 +14,56 @@ export type InstallState =
   /** 浏览器不派发安装事件（如 iOS Safari），需要按手动手册操作 */
   | 'manual'
 
+let promptEvent: InstallPromptEvent | null = null
+let installed = false
+let listenersReady = false
+const listeners = new Set<() => void>()
+
 function isStandalone(): boolean {
   if (typeof window === 'undefined') return false
   if (window.matchMedia?.('(display-mode: standalone)').matches) return true
   // iOS Safari 用 navigator.standalone 表示「已添加到主屏」。
   return (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
+
+function notify() {
+  for (const listener of listeners) listener()
+}
+
+/**
+ * 监听器在应用模块加载时就启动，而不是等设置面板第一次打开。
+ * beforeinstallprompt 只派发一次；如果等懒加载面板再监听，安装入口会永久丢失。
+ */
+function ensureListeners() {
+  if (typeof window === 'undefined' || listenersReady) return
+  listenersReady = true
+  installed = isStandalone()
+  const onPrompt = (event: Event) => {
+    event.preventDefault()
+    promptEvent = event as InstallPromptEvent
+    notify()
+  }
+  const onInstalled = () => {
+    promptEvent = null
+    installed = true
+    notify()
+  }
+  window.addEventListener('beforeinstallprompt', onPrompt)
+  window.addEventListener('appinstalled', onInstalled)
+}
+
+function subscribe(listener: () => void) {
+  ensureListeners()
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function snapshot(): InstallState {
+  if (installed || isStandalone()) return 'installed'
+  return promptEvent ? 'available' : 'manual'
+}
+
+ensureListeners()
 
 /**
  * 安装到桌面/主屏的能力探测。
@@ -30,42 +74,26 @@ function isStandalone(): boolean {
  * 让评委在自己设备上真的能装起来。
  */
 export function useInstallPrompt() {
-  const [state, setState] = useState<InstallState>(() => (isStandalone() ? 'installed' : 'manual'))
-  const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null)
+  const state = useSyncExternalStore(subscribe, snapshot, () => 'manual' as InstallState)
   const [pending, setPending] = useState(false)
 
-  useEffect(() => {
-    if (isStandalone()) return
-    const onPrompt = (event: Event) => {
-      // 阻止默认迷你提示条，改由设置面板里的显式按钮触发，时机更可控。
-      event.preventDefault()
-      setPromptEvent(event as InstallPromptEvent)
-      setState('available')
-    }
-    const onInstalled = () => { setPromptEvent(null); setState('installed') }
-    window.addEventListener('beforeinstallprompt', onPrompt)
-    window.addEventListener('appinstalled', onInstalled)
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt)
-      window.removeEventListener('appinstalled', onInstalled)
-    }
-  }, [])
-
   const install = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
-    if (!promptEvent) return 'unavailable'
+    const current = promptEvent
+    if (!current) return 'unavailable'
     setPending(true)
     try {
-      await promptEvent.prompt()
-      const { outcome } = await promptEvent.userChoice
-      if (outcome === 'accepted') setState('installed')
-      setPromptEvent(null)
+      await current.prompt()
+      const { outcome } = await current.userChoice
+      promptEvent = null
+      if (outcome === 'accepted') installed = true
+      notify()
       return outcome
     } catch {
       return 'unavailable'
     } finally {
       setPending(false)
     }
-  }, [promptEvent])
+  }, [])
 
   return { state, install, pending }
 }

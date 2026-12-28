@@ -49,6 +49,18 @@ MIN_ARCHIVE_BYTES = 1_000_000
 # the ASCII pair, colons, semicolons, parentheses or non-ASCII dashes.
 SENTENCE_PATTERN = re.compile(r"[A-Za-z ,.'\"?!-]+")
 TOKEN_EDGE_CHARS = ".,?!\"';:-"
+# Keep examples suitable for a broad, including younger, audience. This is a
+# conservative blocklist for clearly abusive/explicit material, not a promise
+# that Tatoeba is a curated textbook corpus.
+BLOCKED_CONTENT_PATTERN = re.compile(
+    r"\b(?:fuck(?:ed|ing|s)?|shit(?:ty|s)?|bitch(?:es)?|cunt|whore|slut|"
+    r"porn(?:ography)?|rape(?:d|s|ist)?|suicid(?:e|al)|molest(?:ed|s|ation)?|"
+    r"sexual(?:ly)?|nude|naked|genocide|terrorist|terrorism)\b",
+    re.IGNORECASE,
+)
+# Sentence-initial names/brands can be mistaken for a lower-case vocabulary
+# target (for example bush, swift or telegram). Reject known high-risk cases.
+KNOWN_PROPER_WORDS = frozenset({'bush', 'swift', 'telegram', 'taylor', 'john', 'mary', 'google', 'microsoft', 'facebook', 'twitter'})
 
 
 def token_key(value):
@@ -56,11 +68,20 @@ def token_key(value):
     return (value or '').strip(TOKEN_EDGE_CHARS).lower()
 
 
+def has_unexpected_proper_noun(sentence):
+    tokens = re.findall(r"[A-Za-z]+", sentence)
+    if any(token.lower() in KNOWN_PROPER_WORDS for token in tokens):
+        return True
+    return False
+
+
 def sentence_is_acceptable(sentence, minimum=MIN_WORDS, maximum=MAX_WORDS):
     words = sentence.split()
     if not minimum <= len(words) <= maximum:
         return False
     if sentence.count(',') > MAX_COMMAS:
+        return False
+    if BLOCKED_CONTENT_PATTERN.search(sentence) or has_unexpected_proper_noun(sentence):
         return False
     return SENTENCE_PATTERN.fullmatch(sentence) is not None
 

@@ -54,6 +54,12 @@ class SentenceAcceptanceTest(unittest.TestCase):
         self.assertTrue(sentence_is_acceptable('Where is the cat?'))      # 5 words
         self.assertFalse(sentence_is_acceptable(' '.join(['word'] * 13)))  # 13 words, above 4-12
 
+    def test_rejects_explicit_content_and_proper_name_mismatches(self):
+        self.assertFalse(sentence_is_acceptable('This sentence contains sexual content.'))
+        self.assertFalse(sentence_is_acceptable('I met Taylor yesterday.'))
+        self.assertFalse(sentence_is_acceptable('Telegram sends the message today.'))
+        self.assertTrue(sentence_is_acceptable('I study English every morning.'))
+
     def test_relaxed_window_accepts_longer_sentences(self):
         sentence = 'A cat appears in many stories often now.'
         self.assertTrue(sentence_is_acceptable(sentence, maximum=12))

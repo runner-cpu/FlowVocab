@@ -28,7 +28,7 @@ export interface DialogueModeProps {
   /** 已通过的题目 id；由外层进度决定，组件本身不写存储。 */
   passedIds?: Set<string>
   /** 单题评分后的回调（外层可据此记录进度）。 */
-  onScored?: (questionId: string, result: DialogueMatchResult) => void
+  onScored?: (questionId: string, result: DialogueMatchResult, timeMs: number, transcript: string) => void
   /** 场景整体完成后的回调。 */
   onSceneComplete?: (stars: number) => void
 }
@@ -57,6 +57,7 @@ export default function DialogueMode({ scene, passedIds, onScored, onSceneComple
   const recRef = useRef<Recognition | null>(null)
   const mounted = useRef(true)
   const completedNotified = useRef(false)
+  const questionStartedAt = useRef(performance.now())
 
   const speechWindow = window as unknown as SpeechWindow
   const RecognitionCtor = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition
@@ -104,6 +105,7 @@ export default function DialogueMode({ scene, passedIds, onScored, onSceneComple
     setTyped('')
     setTranscript('')
     setResult(null)
+    questionStartedAt.current = performance.now()
   }, [qIndex, scene?.id, stopMedia])
 
   // 换场景时允许新的完成通知；同一场景一次挂载内只通知一次。
@@ -112,10 +114,10 @@ export default function DialogueMode({ scene, passedIds, onScored, onSceneComple
   }, [scene?.id])
 
   function speak() {
-    if (!scene || !ttsSupport) return
+    if (!scene || !question || !ttsSupport) return
     try {
       const token = generation.current
-      const utterance = new SpeechSynthesisUtterance(scene.heroLine)
+      const utterance = new SpeechSynthesisUtterance(question.spoken)
       utterance.lang = 'en-US'
       utterance.rate = 0.92
       utterance.onend = () => {
@@ -138,7 +140,7 @@ export default function DialogueMode({ scene, passedIds, onScored, onSceneComple
     const next = matchDialogueAnswer(text, question, confidence)
     setTranscript(text)
     setResult(next)
-    onScored?.(question.id, next)
+    onScored?.(question.id, next, Math.max(0, Math.round(performance.now() - questionStartedAt.current)), text)
     if (next.stars > 0) {
       const ids = new Set(passed)
       ids.add(question.id)
@@ -226,11 +228,11 @@ export default function DialogueMode({ scene, passedIds, onScored, onSceneComple
     </header>
 
     <div className="dialogue-hero">
-      <p className="dialogue-hero-label">狐狸的示范</p>
+      <p className="dialogue-hero-label">场景示范 · 当前题目可播放</p>
       <p className="dialogue-hero-line" lang="en">{scene.heroLine}</p>
-      {!ttsSupport && <p className="dialogue-note" role="note">当前浏览器不支持朗读，可以直接阅读示范句后跟读。</p>}
+      {!ttsSupport && <p className="dialogue-note" role="note">当前浏览器不支持朗读，可以直接阅读场景示范，再按中文提示完成本题。</p>}
       <button type="button" className="btn btn-primary dialogue-action" onClick={speak} disabled={speaking || !ttsSupport}>
-        {speaking ? '正在播放…' : '播放示范'}
+        {speaking ? '正在播放…' : '播放本题示范'}
       </button>
     </div>
 
