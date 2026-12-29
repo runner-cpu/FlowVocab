@@ -2,7 +2,9 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Sprout } from 'lucide-react'
 import { useProgress } from './store/progressStore'
 import './hooks/useInstallPrompt'
-import { useUI, type PageKey } from './store/gameStore'
+import { parseHashRoute, useUI, type PageKey } from './store/gameStore'
+import { useDecks } from './store/deckStore'
+import { db } from './store/db'
 import TopBar from './components/layout/TopBar'
 import FeedbackFx from './components/game/FeedbackFx'
 import HarborBackdrop from './components/game/HarborBackdrop'
@@ -37,6 +39,21 @@ export default function App() {
   useEffect(() => {
     init()
   }, [init])
+
+  useEffect(() => {
+    if (!ready || typeof window === 'undefined') return
+    const { query } = parseHashRoute(window.location.hash)
+    if (query.deck) {
+      void useDecks.getState().initDecks().then(() => useDecks.getState().selectDeck(query.deck!))
+    }
+    if (query.collect) {
+      const target = query.collect.toLowerCase()
+      void db.wordBank.where('word').equals(target).first().then((found) => {
+        const wordId = found?.id ?? `collected-${target}`
+        return useProgress.getState().collectWord(wordId)
+      }).catch(() => undefined)
+    }
+  }, [ready, page])
 
   if (!ready && initError) {
     return <div className="loading" role="alert" aria-live="assertive"><p>{initError}</p><button className="btn btn-primary" onClick={() => void retryInit()}>重试</button></div>

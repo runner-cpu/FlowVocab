@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { UserProfile, UserWord, DailyStat, Session, Progress, Planet, Word } from '../types'
+import type { CustomDeck, UserProfile, UserWord, DailyStat, Session, Progress, Planet, Word } from '../types'
 import { normalizeSuccessfulReviews } from '../engine/forget'
 
 export interface WordBankMeta {
@@ -21,6 +21,7 @@ class FlowVocabDB extends Dexie {
   planet!: Table<Planet, number>
   wordBank!: Table<Word, string>
   wordBankMeta!: Table<WordBankMeta, number>
+  customDecks!: Table<CustomDeck, string>
 
   constructor() {
     super('flowvocab-app')
@@ -55,6 +56,9 @@ class FlowVocabDB extends Dexie {
       })
     })
     this.version(4).stores({})
+    this.version(5).stores({
+      customDecks: 'id, updatedAt'
+    })
   }
 }
 

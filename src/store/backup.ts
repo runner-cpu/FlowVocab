@@ -1,8 +1,9 @@
 import { db } from './db'
 import { normalizeSuccessfulReviews } from '../engine/forget'
+import { recordBackupTimestamp } from './preferences'
 import { sanitizeMistakes } from '../engine/mistakes'
 import { notifyExternalSync, pausePersistenceWrites, useProgress } from './progressStore'
-import type { DailyStat, ModuleKey, Planet, Progress, Radar, Session, UserProfile, UserWord } from '../types'
+import type { DailyStat, FsrsSnapshot, ModuleKey, Planet, Progress, Radar, Session, UserProfile, UserWord } from '../types'
 
 export interface FlowVocabBackupV1 {
   format: 'flowvocab-backup'
@@ -56,9 +57,26 @@ function normalizeProfile(value: unknown): UserProfile {
     settings: { zenMode: settings.zenMode, volume: settings.volume, voiceRate: settings.voiceRate }
   }
 }
+function normalizeFsrs(value: unknown): FsrsSnapshot | undefined {
+  if (value === undefined) return undefined
+  if (!object(value)) fail('userWords.fsrs')
+  const validState = ['new', 'learning', 'review', 'relearning'].includes(String(value.state))
+  if (!validState || !nonNegative(value.stability) || !nonNegative(value.difficulty) || value.difficulty > 10 || !nonNegative(value.elapsedDays) || !nonNegative(value.scheduledDays) || !count(value.reps) || !count(value.lapses)) fail('userWords.fsrs')
+  return {
+    stability: value.stability,
+    difficulty: value.difficulty,
+    elapsedDays: value.elapsedDays,
+    scheduledDays: value.scheduledDays,
+    reps: value.reps,
+    lapses: value.lapses,
+    state: value.state as FsrsSnapshot['state']
+  }
+}
+
 function normalizeWord(value: unknown): UserWord {
   if (!object(value) || typeof value.id !== 'string' || value.id.length === 0 || value.id.length > 160 || typeof value.wordId !== 'string' || value.wordId.length === 0 || value.wordId.length > 160 || !['new', 'learning', 'mastered'].includes(String(value.status)) || !count(value.correct) || !count(value.total) || value.correct > value.total || !nonNegative(value.nextReview) || !nonNegative(value.interval) || !count(value.quality) || value.quality > 5 || (value.lastReview !== null && !nonNegative(value.lastReview)) || (value.successfulReviews !== undefined && !count(value.successfulReviews))) fail('userWords')
-  return {
+  const fsrs = normalizeFsrs(value.fsrs)
+  const word: UserWord = {
     id: value.id,
     wordId: value.wordId,
     status: value.status as UserWord['status'],
@@ -70,6 +88,8 @@ function normalizeWord(value: unknown): UserWord {
     quality: value.quality,
     successfulReviews: normalizeSuccessfulReviews(value.status as UserWord['status'], finite(value.successfulReviews) ? value.successfulReviews : undefined)
   }
+  if (fsrs) word.fsrs = fsrs
+  return word
 }
 function normalizeDaily(value: unknown): DailyStat {
   if (!object(value) || !validDay(value.date) || !count(value.xp) || !nonNegative(value.energy) || !count(value.comboMax) || !moduleCounts(value.modules)) fail('dailyStats')
@@ -186,7 +206,9 @@ export async function exportProgressBackup(): Promise<FlowVocabBackupV1> {
   try {
     return await db.transaction('r', [db.userProfile, db.userWords, db.dailyStats, db.sessions, db.progress, db.planet], async () => {
       const [profile, userWords, dailyStats, sessions, progress, planet] = await Promise.all([db.userProfile.get(1), db.userWords.toArray(), db.dailyStats.toArray(), db.sessions.toArray(), db.progress.get(1), db.planet.get(1)])
-      return validate({ format: 'flowvocab-backup', version: 1, exportedAt: new Date().toISOString(), profile, userWords, dailyStats, sessions, progress, planet })
+      const result = validate({ format: 'flowvocab-backup', version: 1, exportedAt: new Date().toISOString(), profile, userWords, dailyStats, sessions, progress, planet })
+      recordBackupTimestamp()
+      return result
     })
   } finally { release() }
 }

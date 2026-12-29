@@ -98,3 +98,15 @@ describe('hash navigation', () => {
     expect(window.location.hash).toBe('#/module/vocab')
   })
 })
+
+describe('URL query deep links', () => {
+  it('parses deck, mode, due and collect query parameters from hash routes', async () => {
+    const ui = await loadStore('#/module/vocab?deck=programmer-core&mode=spelling&due=1')
+    expect(ui.getState().page).toBe('vocab')
+    expect(ui.getState().dueOnly).toBe(true)
+    expect(ui.getState().vocabPlan.mode).toBe('spelling')
+
+    const mod = await import('./gameStore')
+    expect(mod.parseHashRoute('#/module/vocab?collect=resilient').query.collect).toBe('resilient')
+  })
+})

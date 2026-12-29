@@ -3,7 +3,9 @@
   "private": true,
   "version": "3.0.0",
   "type": "module",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/build-service-worker.mjs",
@@ -38,5 +40,27 @@
     "typescript": "^5.6.3",
     "vite": "^6.4.4",
     "vitest": "^4.1.11"
-  }
+  },
+  "description": "Offline-first English flow studio: FSRS-4.5 spaced repetition, key-slot typing flow, graded English reading, offline error diagnostics, and zero-account encrypted sync.",
+  "license": "MIT",
+  "homepage": "https://runner-cpu.github.io/FlowVocab/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/runner-cpu/FlowVocab.git"
+  },
+  "bugs": {
+    "url": "https://github.com/runner-cpu/FlowVocab/issues"
+  },
+  "keywords": [
+    "english-learning",
+    "vocabulary",
+    "fsrs",
+    "spaced-repetition",
+    "pwa",
+    "offline-first",
+    "webdav",
+    "anki",
+    "typing-practice",
+    "react"
+  ]
 }

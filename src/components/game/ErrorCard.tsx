@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { askByokCoach, isAiConfigured } from '../../engine/byokAi'
 import { ERROR_TAG_LABELS, ruleExplanation, type ErrorTag } from '../../engine/errorRouting'
 import { findContrastCard } from '../../data/contrastCards'
 import './ErrorCard.css'
@@ -25,6 +26,10 @@ export interface ErrorCardProps {
  */
 export default function ErrorCard({ tag, word, chosen, correctAnswer, explain, onDismiss, className }: ErrorCardProps) {
   const baseId = useId()
+  const [aiTip, setAiTip] = useState('')
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const aiReady = isAiConfigured()
   // 答案对照在下方单独展示，提示不再重复整段释义。
   const rule = ruleExplanation(tag, { word, chosen })
   const contrast = [word, chosen, correctAnswer]
@@ -64,6 +69,36 @@ export default function ErrorCard({ tag, word, chosen, correctAnswer, explain, o
       )}
 
       {explain && <p className="error-card-explain">{explain}</p>}
+      {aiReady && (word || correctAnswer) && (
+        <div className="error-card-ai">
+          {!aiTip && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={aiBusy}
+              onClick={async () => {
+                setAiBusy(true)
+                setAiError('')
+                try {
+                  const reply = await askByokCoach(
+                    '你是简明高效的英语词汇与语法教练。用不超过 80 字中文给出 1 条记忆助记和 1 句地道英文例句。',
+                    `错因：${ERROR_TAG_LABELS[tag]}；目标：${word ?? correctAnswer}；误选：${chosen ?? '无'}；正确答案：${correctAnswer ?? '无'}`
+                  )
+                  setAiTip(reply)
+                } catch (err) {
+                  setAiError(err instanceof Error ? err.message : 'AI 助教请求失败')
+                } finally {
+                  setAiBusy(false)
+                }
+              }}
+            >
+              {aiBusy ? '正在生成助记…' : 'AI 助教：生成记忆助记'}
+            </button>
+          )}
+          {aiTip && <p className="error-card-explain" role="status">{aiTip}</p>}
+          {aiError && <p className="settings-message" role="alert">{aiError}</p>}
+        </div>
+      )}
 
       {contrast && (
         <div className="error-card-contrast">

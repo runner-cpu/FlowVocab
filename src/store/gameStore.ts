@@ -74,16 +74,37 @@ function applyTheme(theme: 'light' | 'dark') {
   if (meta) meta.content = theme === 'dark' ? '#07182a' : '#f3f7fb'
 }
 
-function pageFromHash(hash: string): PageKey {
-  const path = hash.replace(/^#/, '') || '/home'
-  if (path === '/' || path === '/home' || path === 'main-content') return 'home'
-  if (path === '/dashboard') return 'dashboard'
-  if (path === '/mistakes') return 'mistakes'
-  const match = path.match(/^\/module\/([^/]+)$/)
-  if (match && MODULE_KEYS.includes(match[1] as (typeof MODULE_KEYS)[number])) {
-    return match[1] as (typeof MODULE_KEYS)[number]
+export interface HashRouteQuery {
+  deck?: string
+  mode?: VocabPlan['mode']
+  due?: boolean
+  collect?: string
+}
+
+export function parseHashRoute(hash: string): { page: PageKey; query: HashRouteQuery } {
+  const stripped = hash.replace(/^#/, '') || '/home'
+  const [pathPart, searchPart = ''] = stripped.split('?')
+  const params = new URLSearchParams(searchPart)
+  const query: HashRouteQuery = {}
+  const deck = params.get('deck')?.trim()
+  if (deck) query.deck = deck
+  const mode = params.get('mode')
+  if (mode === 'mixed' || mode === 'meaning' || mode === 'spelling') query.mode = mode
+  if (params.get('due') === '1' || params.get('mode') === 'due') query.due = true
+  const collect = params.get('collect')?.trim()
+  if (collect && /^[a-zA-Z][a-zA-Z' -]{0,48}$/.test(collect)) query.collect = collect
+
+  let page: PageKey = 'not-found'
+  if (pathPart === '/' || pathPart === '/home' || pathPart === 'main-content') page = 'home'
+  else if (pathPart === '/dashboard') page = 'dashboard'
+  else if (pathPart === '/mistakes') page = 'mistakes'
+  else {
+    const match = pathPart.match(/^\/module\/([^/]+)$/)
+    if (match && MODULE_KEYS.includes(match[1] as (typeof MODULE_KEYS)[number])) {
+      page = match[1] as (typeof MODULE_KEYS)[number]
+    }
   }
-  return 'not-found'
+  return { page, query }
 }
 
 function hashForPage(page: NavigablePageKey) {
@@ -96,15 +117,19 @@ function writePageHash(page: NavigablePageKey) {
 
 const initialTheme = readTheme()
 applyTheme(initialTheme)
+const initialRoute = typeof window === 'undefined' ? { page: 'home' as PageKey, query: {} as HashRouteQuery } : parseHashRoute(window.location.hash)
+const initialPlan = readPlan()
+if (initialRoute.query.mode) initialPlan.mode = initialRoute.query.mode
 
 export const useUI = create<GameUI>((set) => ({
-  page: typeof window === 'undefined' ? 'home' : pageFromHash(window.location.hash),
+  page: initialRoute.page,
   ...clearTargets,
+  dueOnly: Boolean(initialRoute.query.due),
   go: (page, anchor) => {
     writePageHash(page)
     set(state => state.page === page ? { anchor: anchor ?? null } : { ...clearTargets, page, anchor: anchor ?? null })
   },
-  vocabPlan: readPlan(),
+  vocabPlan: initialPlan,
   setVocabPlan: (vocabPlan) => {
     savePreference('flowvocab-round-size', String(vocabPlan.size))
     savePreference('flowvocab-round-mode', vocabPlan.mode)
@@ -147,8 +172,18 @@ export const useUI = create<GameUI>((set) => ({
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', () => {
     if (window.location.hash === '#main-content') return
-    const page = pageFromHash(window.location.hash)
-    if (page !== useUI.getState().page) useUI.setState({ ...clearTargets, page })
+    const { page, query } = parseHashRoute(window.location.hash)
+    const current = useUI.getState()
+    const hasExplicitQuery = query.due !== undefined || query.mode !== undefined
+    if (page !== current.page || hasExplicitQuery) {
+      const nextPlan = query.mode ? { ...current.vocabPlan, mode: query.mode } : current.vocabPlan
+      useUI.setState({
+        ...clearTargets,
+        page,
+        dueOnly: query.due ?? (page === current.page ? current.dueOnly : false),
+        vocabPlan: nextPlan
+      })
+    }
   })
 }
 

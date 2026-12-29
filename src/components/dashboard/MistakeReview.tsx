@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ArrowRight, ChevronDown, ClipboardList, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, ChevronDown, ClipboardList, Download, RotateCcw, Trash2 } from 'lucide-react'
+import { exportMistakesToAnkiTsv } from '../../engine/deckImport'
 import { useProgress } from '../../store/progressStore'
 import { useUI } from '../../store/gameStore'
 import { LEARNING_TRACKS, MODULE_META, type MistakeRecord, type VocabMode } from '../../types'
@@ -156,6 +157,15 @@ export default function MistakeReview() {
             {expanded ? '收起' : `查看全部 ${records.length} 条`}
           </button>
         )}
+        <button className="btn btn-ghost" onClick={() => {
+          const blob = new Blob([exportMistakesToAnkiTsv(records)], { type: 'text/tab-separated-values;charset=utf-8' })
+          const url = URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = `flowvocab-mistakes-anki-${new Date().toISOString().slice(0, 10)}.tsv`
+          link.click()
+          URL.revokeObjectURL(url)
+        }}><Download size={15} aria-hidden />导出 Anki</button>
         {frequent && <button className="btn btn-ghost" onClick={event => reviewRecord(frequent, event.currentTarget)}>
           <RotateCcw size={15} aria-hidden />重练{MODULE_META[frequent.module].name.split('·')[0]}错题
         </button>}

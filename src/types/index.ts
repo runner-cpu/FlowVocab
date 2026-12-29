@@ -44,6 +44,16 @@ export interface Word {
 
 export type WordStatus = 'new' | 'learning' | 'mastered'
 
+export interface FsrsSnapshot {
+  stability: number
+  difficulty: number
+  elapsedDays: number
+  scheduledDays: number
+  reps: number
+  lapses: number
+  state: 'new' | 'learning' | 'review' | 'relearning'
+}
+
 export interface UserWord {
   id: string
   wordId: string
@@ -55,6 +65,17 @@ export interface UserWord {
   interval: number
   quality: number
   successfulReviews: number
+  /** FSRS-4.5 调度状态（可选，旧数据自动迁移）。 */
+  fsrs?: FsrsSnapshot
+}
+
+export interface CustomDeck {
+  id: string
+  name: string
+  description: string
+  words: Word[]
+  createdAt: number
+  updatedAt: number
 }
 
 // ---------- 语法 ----------

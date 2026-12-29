@@ -4,6 +4,10 @@ import { useProgress } from '../../store/progressStore'
 import { exportProgressBackup, importProgressBackup, resetProgress } from '../../store/backup'
 import AboutSection from './AboutSection'
 import OfflineWordBank from './OfflineWordBank'
+import DeckManagerPanel from './DeckManagerPanel'
+import CloudSyncPanel from './CloudSyncPanel'
+import ByokAiPanel from './ByokAiPanel'
+import { readSchedulerMode, saveSchedulerMode, type SchedulerMode } from '../../store/preferences'
 
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024
 
@@ -16,6 +20,7 @@ export default function SettingsPanel({ onClose, opener }: { onClose: () => void
   const [resetting, setResetting] = useState(false)
   const [resetInFlight, setResetInFlight] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [scheduler, setScheduler] = useState<SchedulerMode>(() => readSchedulerMode())
   const file = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLElement>(null)
   const inerted = useRef<{ element: HTMLElement; hadAttribute: boolean }[]>([])
@@ -108,9 +113,16 @@ export default function SettingsPanel({ onClose, opener }: { onClose: () => void
       <div className="settings-range"><label htmlFor="settings-rate">语音速度</label> <output>{settings.voiceRate.toFixed(1)}x</output><input id="settings-rate" type="range" min=".6" max="1.4" step=".1" value={settings.voiceRate} onChange={(event) => void updateSettings({ voiceRate: Number(event.target.value) })} /></div>
       <div className="settings-range"><label htmlFor="settings-goal">每日目标</label> <output>{planet?.dailyGoal ?? 100} XP</output><input id="settings-goal" type="range" min="40" max="400" step="10" value={planet?.dailyGoal ?? 100} onChange={(event) => void updateDailyGoal(Number(event.target.value))} /><small className="settings-hint">按自己的节奏定；目标只影响首页进度环，不会改变任何评分。</small></div>
       <label className="settings-check"><input type="checkbox" checked={settings.zenMode} onChange={(event) => void updateSettings({ zenMode: event.target.checked })} /> 安静模式（关闭音效）</label>
+      <div className="settings-tabs" role="group" aria-label="间隔重复调度算法">
+        <button type="button" className={scheduler === 'fsrs' ? 'btn btn-primary' : 'btn btn-ghost'} aria-pressed={scheduler === 'fsrs'} onClick={() => { saveSchedulerMode('fsrs'); setScheduler('fsrs') }}>FSRS-4.5 科学调度（推荐）</button>
+        <button type="button" className={scheduler === 'classic' ? 'btn btn-primary' : 'btn btn-ghost'} aria-pressed={scheduler === 'classic'} onClick={() => { saveSchedulerMode('classic'); setScheduler('classic') }}>经典 1/3/7/15/30 天</button>
+      </div>
       <p className="settings-status" role="status">{durable === null ? '正在确认本机数据保留设置…' : durable ? '浏览器已授予持久存储保护（仍可手动清除）' : '浏览器未授予持久存储保护，可导出备份'}</p>
       {message && <p role="alert" className="settings-message">{message}</p>}
       <div className="settings-actions"><button onClick={() => void download()}><Download size={16} aria-hidden="true" />导出学习数据</button><button onClick={() => file.current?.click()}><Upload size={16} aria-hidden="true" />恢复学习数据</button><input ref={file} aria-label="恢复学习数据" type="file" accept="application/json" hidden onChange={(event) => void restore(event.currentTarget)} /></div>
+      <DeckManagerPanel />
+      <CloudSyncPanel />
+      <ByokAiPanel />
       <OfflineWordBank />
       <AboutSection />
       <div className="settings-danger">{resetting ? <><p>此操作会清除本设备的学习进度，词库会保留。</p><button className="danger" disabled={resetInFlight} onClick={() => void confirmReset()}>{resetInFlight ? '正在重置…' : '确认重置'}</button><button disabled={resetInFlight} onClick={() => setResetting(false)}>取消</button></> : <button className="danger" onClick={() => setResetting(true)}><RotateCcw size={16} aria-hidden="true" />重置学习数据</button>}</div>

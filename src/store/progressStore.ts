@@ -11,6 +11,8 @@ import {
   type DifficultyState
 } from '../engine/difficulty'
 import { qualityOf, nextInterval, normalizeSuccessfulReviews, updateReviewProgress, dayKey } from '../engine/forget'
+import { migrateLegacyFsrs, ratingFromQuality, scheduleFsrs } from '../engine/fsrs'
+import { readSchedulerMode } from './preferences'
 import { SoundBank } from '../engine/audio'
 import { updateStreak } from '../engine/streak'
 import { applyChapterResult, starsForResult, convertStardustToEnergy, CHAPTERS as ROUTE_CHAPTERS } from '../engine/chapters'
@@ -456,8 +458,18 @@ export const useProgress = create<ProgressStore>((set, get) => ({
       const reviewProgress = earlyRepeat
         ? { status: uw.status === 'new' ? 'learning' as const : uw.status, successfulReviews }
         : updateReviewProgress(uw.status, q, successfulReviews)
-      const interval = earlyRepeat ? uw.interval : nextInterval(uw.interval, q, successfulReviews)
-      const nextReview = earlyRepeat ? uw.nextReview : now + interval * 86400000
+      const schedulerMode = readSchedulerMode()
+      let interval = earlyRepeat ? uw.interval : nextInterval(uw.interval, q, successfulReviews)
+      let nextReview = earlyRepeat ? uw.nextReview : now + interval * 86400000
+      let fsrs = uw.fsrs
+      if (schedulerMode === 'fsrs' && !earlyRepeat) {
+        const prevCard = uw.fsrs ?? migrateLegacyFsrs(uw.interval, successfulReviews, uw.correct, uw.total)
+        const rating = ratingFromQuality(q, !!hintUsed)
+        const scheduled = scheduleFsrs(prevCard, rating, now, uw.lastReview)
+        interval = scheduled.intervalDays
+        nextReview = scheduled.nextReview
+        fsrs = scheduled.card
+      }
       uw = {
         ...uw,
         status: reviewProgress.status,
@@ -467,7 +479,8 @@ export const useProgress = create<ProgressStore>((set, get) => ({
         lastReview: now,
         interval,
         nextReview,
-        quality: q
+        quality: q,
+        ...(fsrs ? { fsrs } : {})
       }
       userWords = [...userWords.filter((w) => w.wordId !== wordId), uw]
     }

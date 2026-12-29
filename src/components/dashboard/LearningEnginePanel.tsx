@@ -9,7 +9,7 @@ const ENGINE_POINTS = [
   {
     icon: Repeat2,
     title: '间隔重复',
-    body: '连续答对后，依次间隔 1、3、7、15、30 天复习，答错后从 1 天重新开始。连续答对 3 次记为「掌握」，到期仍可复习。'
+    body: '默认采用 FSRS-4.5 遗忘曲线调度（可在设置中切换回经典 1/3/7/15/30 天档位），支持未到期防刷与高频易错词识别。'
   },
   {
     icon: Route,
@@ -24,7 +24,7 @@ const ENGINE_POINTS = [
 ] as const
 
 /**
- * 教学设计说明面板：把引擎背后的学习科学逻辑讲给学习者和评委听。
+ * 教学设计说明面板：向学习者说明引擎背后的间隔重复与错因诊断逻辑。
  * 纯展示组件，不访问 store；口径与 engine/forget.ts、engine/combo.ts、engine/errorRouting.ts 一致。
  */
 export default function LearningEnginePanel() {

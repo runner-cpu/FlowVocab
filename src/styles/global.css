@@ -1957,3 +1957,30 @@ button.review-load-item:disabled { cursor: default; }
     backdrop-filter: none;
   }
 }
+
+/* 多词书、云同步、BYOK AI 与定级弹窗 */
+.settings-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.settings-block-head h3 { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); margin-bottom: 4px; }
+.settings-block-head p { color: var(--muted); font-size: var(--fs-xs); line-height: 1.6; }
+.settings-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.settings-fields { display: grid; gap: 8px; }
+.settings-fields label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--ink2); }
+.settings-fields input, .settings-fields textarea { width: 100%; font-size: var(--fs-sm); }
+.settings-bookmarklet { padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-soft); display: grid; gap: 6px; }
+.settings-bookmarklet strong { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.settings-bookmarklet-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.deck-list { list-style: none; display: grid; gap: 8px; }
+.deck-item { display: flex; gap: 8px; align-items: stretch; }
+.deck-select {
+  flex: 1; display: grid; gap: 2px; text-align: left; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-soft); cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
+}
+.deck-item.active .deck-select { border-color: var(--accent); background: var(--accent-bg); }
+.deck-select strong { font-size: var(--fs-sm); }
+.deck-select small { font-size: var(--fs-xs); color: var(--muted); }
+.deck-badge { font-size: var(--fs-2xs); color: var(--accent-ink); font-weight: 700; margin-top: 2px; }
+.deck-delete { flex: 0 0 auto; align-self: center; }
+.mission-leech { border: 1px solid var(--err); border-radius: var(--r-pill); padding: 3px 10px; color: var(--err); font-size: var(--fs-xs); font-weight: 700; }
+.error-card-ai { margin-top: 10px; display: grid; gap: 6px; }
+.placement-word { font-size: var(--fs-4xl); font-weight: 800; margin-top: 8px; }

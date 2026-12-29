@@ -2,9 +2,6 @@ import type { LearningTrack, ModuleKey } from '../types'
 import { TRACK_CURRICULUM, itemsForTrack } from './curriculum'
 import { GRAMMAR_BRANCHES, GRAMMAR_NODES } from './grammar'
 import { CHAPTERS } from './reading'
-import { LISTENING_ITEMS } from './listening'
-import { SENTENCE_QUESTS } from './sentences'
-import { WRITING_TASKS } from './writing'
 
 /**
  * 路线规划视图：列出「当前路线还没开放、但内容库已经存在」的条目。
@@ -19,14 +16,6 @@ export interface PlannedItem {
   name: string
   /** 归属分支/章节标题，用于分组展示 */
   group: string
-}
-
-const MODULE_ITEM_NAME: Partial<Record<ModuleKey, (id: string) => string | null>> = {
-  grammar: (id) => GRAMMAR_NODES.find((node) => node.id === id)?.name ?? null,
-  sentence: (id) => SENTENCE_QUESTS.find((item) => item.id === id)?.sentence.slice(0, 24) ?? null,
-  listening: (id) => LISTENING_ITEMS.find((item) => item.id === id)?.text.slice(0, 24) ?? null,
-  writing: (id) => WRITING_TASKS.find((item) => item.id === id)?.title ?? null,
-  reading: (id) => CHAPTERS.find((item) => item.id === id)?.title ?? null
 }
 
 const BRANCH_OF_NODE: Record<string, string> = Object.fromEntries(

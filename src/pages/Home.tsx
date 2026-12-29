@@ -1,5 +1,8 @@
 import { ArrowRight, Check, ChevronRight, ClipboardList, Compass, History, Map, Play, Route } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { lazy, Suspense, useState, type CSSProperties } from 'react'
+import { readLastBackupAt } from '../store/preferences'
+import { useDecks } from '../store/deckStore'
+const PlacementModal = lazy(() => import('../components/onboarding/PlacementModal'))
 import { useUI, type VocabPlan } from '../store/gameStore'
 import { useProgress } from '../store/progressStore'
 import { LEARNING_TRACKS, MODULE_META, TRACK_MODULE_FOCUS, type LearningTrack, type ModuleKey } from '../types'
@@ -61,7 +64,14 @@ export default function Home() {
   const storedDaily = useProgress(s => s.daily)
   const progress = useProgress(s => s.progress)
   const userWords = useProgress(s => s.userWords)
+  const durableStorage = useProgress(s => s.durableStorage)
+  const activeDeckId = useDecks(s => s.activeDeckId)
+  const listDecks = useDecks(s => s.listDecks)
+  const [placementOpen, setPlacementOpen] = useState(false)
+  const activeDeck = activeDeckId !== 'track-default' ? listDecks().find((d) => d.id === activeDeckId) : null
   const now = useNow()
+  const lastBackupAt = readLastBackupAt()
+  const showBackupHint = durableStorage === false && userWords.length >= 10 && (!lastBackupAt || now - lastBackupAt > 5 * 86_400_000)
   const daily = storedDaily?.date === dayKey(now) ? storedDaily : null
   const xpToday = daily?.xp ?? 0
   const goal = planet?.dailyGoal ?? 100
@@ -87,6 +97,8 @@ export default function Home() {
       <button className="map-shortcut" onClick={() => go('home', 'route-map')}><Map size={17} aria-hidden />航线地图<ChevronRight size={15} aria-hidden /></button>
     </section>
 
+    {activeDeck && <p className="bank-fallback" role="status">当前词书：<strong>{activeDeck.name}</strong>（{activeDeck.countLabel}）· 可在设置中随时切回标准词库</p>}
+    {showBackupHint && <p className="bank-fallback" role="status">浏览器未授予持久存储保护，建议在「设置」中导出备份或启用 WebDAV / Gist 同步以防记录被清理。</p>}
     <div className="mission-layout">
       <PracticeLauncher track={track} plan={plan} />
       <section className="journey-panel" aria-labelledby="journey-title">
@@ -138,5 +150,6 @@ export default function Home() {
     <WorldMap chapters={mapChapters} onEnter={chapter => go(chapter.module)} />
     <ProgressionPanel />
     <CurriculumMap />
+    {placementOpen && <Suspense fallback={null}><PlacementModal onClose={() => setPlacementOpen(false)} /></Suspense>}
   </div>
 }

@@ -12,6 +12,8 @@ import { dueReviewIds, orderReviewCandidates } from '../../../engine/reviewQueue
 import { consumeRetry, reserveRetry } from '../../../engine/retrySlots'
 import { ACHIEVEMENTS } from '../../../store/progressModel'
 import { useUI, type VocabPlan } from '../../../store/gameStore'
+import { useDecks } from '../../../store/deckStore'
+import { isLeechCard } from '../../../engine/fsrs'
 import type { VocabQuestion, Word, WordBankProgress } from '../../../types'
 import GameHud from '../../game/GameHud'
 import FlowGuide, { type GuideState } from '../../game/FlowGuide'
@@ -42,6 +44,8 @@ export default function VocabGame({ words, roundSize = 30, mode = 'mixed', dueOn
   const profile = useProgress(s => s.profile)
   const saveError = useProgress(s => s.saveError)
   const track = useUI(s => s.track)
+  const activeDeckId = useDecks(s => s.activeDeckId)
+  const customPool = useRef<Word[] | null>(null)
   const reviewWordId = useUI(s => s.reviewWordId)
   const reviewWordLevel = useUI(s => s.reviewWordLevel)
   const reviewWordMode = useUI(s => s.reviewWordMode)
@@ -106,8 +110,8 @@ export default function VocabGame({ words, roundSize = 30, mode = 'mixed', dueOn
   function loadQuestion(nextIndex: number) {
     const levels = vocabLevelsForTrack(track, useProgress.getState().difficulty.level, reviewWordLevel)
     const useReviewPool = dueOnly || (nextIndex === 0 && !!reviewWordId)
-    const pool = useReviewPool ? reviewPool.current : words ?? levels.flatMap(level => loadedPools.current?.[level] ?? getWordPool(level))
-    const choices = track === 'primary' ? picturePool(pool) : pool
+    const pool = useReviewPool ? reviewPool.current : words ?? customPool.current ?? levels.flatMap(level => loadedPools.current?.[level] ?? getWordPool(level))
+    const choices = track === 'primary' && !customPool.current ? picturePool(pool) : pool
     const selected = pickWord(nextIndex, useReviewPool ? pool : choices)
     const word = useReviewPool && selected && track === 'primary' ? pictureLesson(selected) ?? selected : selected
     if (!word) {
@@ -165,6 +169,7 @@ export default function VocabGame({ words, roundSize = 30, mode = 'mixed', dueOn
     requeueAt.current.clear()
     pending.current = null
     loadedPools.current = null
+    customPool.current = null
     baseline.current = { xp: currentProfile?.totalXp ?? 0, achievements: currentProfile?.unlockedAchievements ?? [], claims: currentProfile?.claimedQuestDates ?? [] }
     const state = useProgress.getState()
     const dueIds = dueOnly ? dueReviewIds(state.userWords, Date.now(), limit) : []
@@ -186,6 +191,12 @@ export default function VocabGame({ words, roundSize = 30, mode = 'mixed', dueOn
         if (!active) return
         loadedPools.current = loaded
         setFallback(wordBankFallbackMessage())
+      }
+      if (!words && !dueOnly && activeDeckId !== 'track-default') {
+        await useDecks.getState().initDecks()
+        const deckWords = await useDecks.getState().getDeckWords(activeDeckId, loadedPools.current)
+        if (!active) return
+        if (deckWords?.length) customPool.current = deckWords
       }
       if (dueOnly || reviewWordId) {
         const pool = words ?? Object.values(loadedPools.current ?? {}).flat()
@@ -210,7 +221,7 @@ export default function VocabGame({ words, roundSize = 30, mode = 'mixed', dueOn
     })
     return () => { active = false; if (hasPronunciation()) window.speechSynthesis.cancel() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words, track, loadAttempt, dueOnly, limit, mode])
+  }, [words, track, activeDeckId, loadAttempt, dueOnly, limit, mode])
 
   useEffect(() => {
     locked.current = false
@@ -409,7 +420,8 @@ export default function VocabGame({ words, roundSize = 30, mode = 'mixed', dueOn
   const nextReview = question && persisted ? userWords.find(word => word.wordId === question.word.id)?.nextReview : null
   const percent = bank.total ? Math.min(100, Math.floor(bank.loaded / bank.total * 100)) : 0
   const answered = picked !== null
-  const pictureStem = track === 'primary' && question ? wordPictureFor(question.word.word) : null
+  const pictureStem = track === 'primary' && !customPool.current && question ? wordPictureFor(question.word.word) : null
+  const isLeech = question ? isLeechCard(userWords.find(w => w.wordId === question.word.id)?.fsrs) : false
   const showPicture = !!pictureStem && (question?.mode !== 'listening' || answered)
   const spellingChars = question?.mode === 'spelling' ? question.word.word.split('') : []
 
@@ -433,6 +445,7 @@ export default function VocabGame({ words, roundSize = 30, mode = 'mixed', dueOn
         <div className="mission-topline">
           <span className="mission-eyebrow">{MODE_NAMES[question.mode]}</span>
           {question.boss && <span className="mission-boss">BOSS · 第 {index + 1} 站首领挑战</span>}
+          {isLeech && <span className="mission-leech">高频易错 · 强化记忆</span>}
           {!answered && !dueOnly && (
             <button
               type="button"
