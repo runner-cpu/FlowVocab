@@ -1,4 +1,5 @@
-.vocab-mission button:focus-visible, .vocab-mission input:focus-visible, .vocab-mission h2:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
+.vocab-mission button:focus-visible, .vocab-mission input:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
+.vocab-mission h2:focus { outline: none; }
 .mission-route { display: grid; grid-template-columns: repeat(var(--stops), minmax(0, 1fr)); gap: 5px; list-style: none; margin: 10px 0 4px; padding: 0; }
 .mission-route li { height: 12px; background: var(--line); border-radius: var(--r-sm); position: relative; }
 .mission-route li.reached { background: var(--accent); }
@@ -108,3 +109,17 @@
   .vocab-mission .word-stage.has-art .mission-pronounce { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .vocab-mission *, .vocab-mission *::before, .vocab-mission *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+.mission-skip { margin-left: auto; min-height: 44px; padding: 6px 12px; font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 6px; }
+.spelling-slots { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin: 2px 0 4px; justify-content: center; }
+.spelling-slot {
+  display: inline-grid; place-items: center; min-width: 28px; height: 36px; padding: 0 4px;
+  border-bottom: 2px solid var(--control-line); border-radius: var(--r-xs);
+  background: var(--surface-soft); color: var(--ink); font-weight: 700; font-size: var(--fs-lg);
+  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.spelling-slot.is-caret { border-bottom-color: var(--accent); background: var(--accent-bg); }
+.spelling-slot.is-match { border-bottom-color: var(--ok); color: var(--ok); background: var(--accent-bg); }
+.spelling-slot.is-mismatch { border-bottom-color: var(--err); color: var(--err); background: var(--card); }
+.spelling-slot.is-sep { min-width: 14px; background: transparent; border-bottom-color: transparent; color: var(--muted); }
+.summary-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }

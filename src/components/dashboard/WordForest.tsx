@@ -61,17 +61,18 @@ export default function WordForest({ words, onReview, onStart }: { words: UserWo
     const rank: Record<TreeHealth, number> = { fragile: 0, due: 1, learning: 2, mastered: 3 }
     return rank[classifyWordTree(left, now)] - rank[classifyWordTree(right, now)] || left.nextReview - right.nextReview
   }).slice(0, 24), [words, now])
-  const wordIds = useMemo(() => trees.map((word) => word.wordId), [trees])
+  const wordIdsKey = useMemo(() => trees.map((word) => word.wordId).join('|'), [trees])
   const [wordLabels, setWordLabels] = useState<Record<string, string> | null>(null)
 
   useEffect(() => {
     let active = true
-    setWordLabels(null)
-    resolveWordLabels(wordIds).then((resolved) => {
+    const ids = wordIdsKey ? wordIdsKey.split('|') : []
+    if (!ids.length) { setWordLabels({}); return }
+    resolveWordLabels(ids).then((resolved) => {
       if (active) setWordLabels(resolved)
     })
     return () => { active = false }
-  }, [wordIds])
+  }, [wordIdsKey])
 
   const groups = healthOrder.map((health) => ({
     health,
@@ -82,7 +83,7 @@ export default function WordForest({ words, onReview, onStart }: { words: UserWo
   const earliest = reviewable.find(word => wordLabels?.[word.wordId])
 
   return <section className="card word-forest" aria-labelledby="word-forest-title">
-    <div className="card-title" id="word-forest-title"><TreePine size={16} /> 错词森林 <span className="chart-hint">错误率、复习日期与掌握度共同决定树木状态</span></div>
+    <div className="card-title" id="word-forest-title"><TreePine size={16} aria-hidden="true" /> 错词森林 <span className="chart-hint">错误率、复习日期与掌握度共同决定树木状态</span></div>
     {trees.length === 0 ? <div className="forest-empty">
       <ResponsiveSceneImage assetStem="flowvocab-memory-garden" sizes="(max-width: 640px) 100vw, 50vw" alt="发光记忆花园插画" />
       <div className="forest-empty-copy"><strong>你的记忆花园还在等第一颗种子</strong><p className="muted">完成一轮词汇任务，错词森林会记录每个词的成长状态。</p>{onStart && <button className="btn btn-primary" onClick={onStart}>开始词汇任务</button>}</div>

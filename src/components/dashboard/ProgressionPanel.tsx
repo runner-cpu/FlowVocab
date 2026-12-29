@@ -4,9 +4,10 @@ import { Check, Gift, LockKeyhole, Trophy } from 'lucide-react'
 import { useProgress, emptyDaily } from '../../store/progressStore'
 import { ACHIEVEMENTS, deriveProfileProgress } from '../../store/progressModel'
 import { dayKey } from '../../engine/forget'
+import { PLANET_STAGES as ALL_PLANET_STAGES } from '../../engine/progression'
 import './ProgressionPanel.css'
 
-const PLANET_STAGES = ['微光初现', '新芽萌发', '草甸苏醒', '溪流汇聚', '森林生长', '群山起伏', '云海环绕', '星环闪耀', '极光绽放', '生命繁盛']
+const PLANET_STAGES = ALL_PLANET_STAGES.slice(1)
 
 export function SaveStatus() {
   const error = useProgress(s => s.saveError)
@@ -38,7 +39,7 @@ export default function ProgressionPanel({ achievements = false }: { achievement
         return <article className={`achievement-tile ${unlocked ? 'unlocked' : ''}`} key={achievement.id} aria-label={`${achievement.title}，${unlocked ? '已解锁' : '未解锁'}，${achievement.criterion}`}><span className="achievement-icon" aria-hidden="true">{unlocked ? <Trophy size={20} /> : <LockKeyhole size={20} />}</span><strong>{achievement.title}</strong><p>{achievement.criterion}</p><small>{unlocked ? '已解锁' : '等待解锁'}</small></article>
       })}</div>
       <h2 className="progression-title">星球成长 · {model.planetLevel}/10 阶段</h2>
-      <p className="planet-stage-note">每积累 250 能量，星球进入一个新阶段。{model.planetLevel === 0 ? '下一站：微光初现。' : `当前：${PLANET_STAGES[model.planetLevel - 1]}。`}</p>
+      <p className="planet-stage-note">每积累 250 能量，星球进入一个新阶段。{model.planetLevel === 0 ? `下一站：${PLANET_STAGES[0]}。` : `当前：${PLANET_STAGES[model.planetLevel - 1]}。`}</p>
       <ol className="planet-stages" aria-label="星球十阶段">{PLANET_STAGES.map((stage, index) => <li key={stage} className={model.planetLevel >= index + 1 ? 'reached' : ''} aria-current={model.planetLevel === index + 1 ? 'step' : undefined}><span>{String(index + 1).padStart(2, '0')}</span>{stage}</li>)}</ol>
     </> : <div className="daily-quest-layout">
       <ul className="daily-quests">

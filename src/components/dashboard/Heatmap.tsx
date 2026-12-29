@@ -158,7 +158,7 @@ export default function Heatmap({ days = 90, today: todayKey }: { days?: number;
       )}
       {!!heatmap?.data.length && (
         <ChartDataDetails caption={`学习热力图（最近 ${requestedDays} 天）`} headers={['日期', 'XP']}>
-          {heatmap.data.map(({ name, value }) => <tr key={name}><th scope="row">{name}</th><td>{value[2]} XP</td></tr>)}
+          {heatmap.data.map(({ name, value }) => <tr key={name}><th scope="row"><button type="button" className="chart-detail-link" onClick={() => setPickedDate(name)}>{name}</button></th><td>{value[2]} XP</td></tr>)}
         </ChartDataDetails>
       )}
     </figure>

@@ -328,6 +328,34 @@ describe('real vocabulary mission', () => {
     await waitFor(() => expect(useProgress.getState().session.total).toBe(5))
     expect((await db.userWords.get('explore'))?.total).toBe(2)
   })
+  it('supports skip-known shortcut and lets learners retry missed words from RoundSummary', async () => {
+    render(<VocabGame words={words} roundSize={2} mode="meaning" random={() => 0.999} />)
+    await screen.findByRole('heading', { name: 'explore' })
+    // Mark first word as known (skip-known)
+    fireEvent.click(screen.getByRole('button', { name: /已掌握/ }))
+    await waitFor(async () => expect((await db.userWords.get('explore'))?.status).toBe('mastered'))
+    // Second word: answer incorrectly to trigger retry-missed CTA in RoundSummary
+    await screen.findByRole('heading', { name: 'discover' })
+    fireEvent.click(screen.getByRole('button', { name: '探索' }))
+    const finish = await screen.findByRole('button', { name: /查看战报/ })
+    await waitFor(() => expect(finish).toBeEnabled())
+    fireEvent.click(finish)
+    expect(await screen.findByRole('heading', { name: '航程完成' })).toBeVisible()
+    expect(screen.getByText(/熟词跳过 1 个/)).toBeVisible()
+    const retryMissed = screen.getByRole('button', { name: /重练本轮错题（1）/ })
+    expect(retryMissed).toBeVisible()
+    fireEvent.click(retryMissed)
+    expect(await screen.findByRole('heading', { name: 'discover' })).toBeVisible()
+  })
+
+  it('renders live character slots while typing in spelling mode', async () => {
+    render(<VocabGame words={words} roundSize={1} mode="spelling" random={() => 0.999} />)
+    const input = await screen.findByRole('textbox')
+    fireEvent.change(input, { target: { value: 'exz' } })
+    expect(document.querySelectorAll('.spelling-slot.is-match')).toHaveLength(2)
+    expect(document.querySelectorAll('.spelling-slot.is-mismatch')).toHaveLength(1)
+  })
+
   it('finishes all 30 stops with spelling, three bosses, continuous combo and a fresh restart', async () => {
     render(<VocabGame words={words} random={() => 0.999} />)
     for (let stop = 1; stop <= 30; stop += 1) {

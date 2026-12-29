@@ -1,17 +1,13 @@
 import type { LearningTrack, ModuleKey } from '../types'
 import { MODULE_META, TRACK_MODULE_FOCUS } from '../types'
-import { TRACK_CURRICULUM, itemsForTrack } from './curriculum'
-import { GRAMMAR_NODES } from './grammar'
-import { SENTENCE_QUESTS } from './sentences'
-import { LISTENING_ITEMS } from './listening'
-import { WRITING_TASKS } from './writing'
-import { CHAPTERS } from './reading'
+import { TRACK_CURRICULUM } from './curriculum'
+import { CONTENT_TOTALS } from './curriculumCounts'
 
 /**
  * 知识结构视图：把「学习路线 × 训练模块」的开放范围算成可展示的数字。
  *
- * 只读派生，不改动任何内容源：本模块的每个数字都能追到 curriculum.ts 的
- * 内容清单或某个 data/*.ts 的题库长度，避免出现说明书与实现不一致的课程叙事。
+ * 只读派生，不改动任何内容源：本模块的每个数字都来自 curriculum.ts 的
+ * 内容清单与 curriculumCounts.ts 的题库总量，避免首屏静态引入全套题库。
  */
 export interface ModuleScope {
   module: ModuleKey
@@ -33,25 +29,20 @@ const MODULE_ORDER: ModuleKey[] = ['vocab', 'grammar', 'sentence', 'listening', 
 
 const TOTALS: Record<ModuleKey, { total: number; unit: string }> = {
   vocab: { total: 5, unit: '难度档' },
-  grammar: { total: GRAMMAR_NODES.length, unit: '知识点' },
-  sentence: { total: SENTENCE_QUESTS.length, unit: '组题' },
-  listening: { total: LISTENING_ITEMS.length, unit: '段听写' },
-  writing: { total: WRITING_TASKS.length, unit: '个任务' },
-  reading: { total: CHAPTERS.length, unit: '章' }
+  grammar: { total: CONTENT_TOTALS.grammar, unit: '知识点' },
+  sentence: { total: CONTENT_TOTALS.sentence, unit: '组题' },
+  listening: { total: CONTENT_TOTALS.listening, unit: '段听写' },
+  writing: { total: CONTENT_TOTALS.writing, unit: '个任务' },
+  reading: { total: CONTENT_TOTALS.reading, unit: '章' }
 }
 
 /** 某条路线在某模块上真正可练的内容条目数。 */
 export function openCount(track: LearningTrack, module: ModuleKey): number {
   const curriculum = TRACK_CURRICULUM[track]
   if (!curriculum.modules[module]) return 0
-  switch (module) {
-    case 'vocab': return curriculum.levels.length
-    case 'grammar': return itemsForTrack(track, 'grammar', GRAMMAR_NODES).length
-    case 'sentence': return itemsForTrack(track, 'sentence', SENTENCE_QUESTS).length
-    case 'listening': return itemsForTrack(track, 'listening', LISTENING_ITEMS).length
-    case 'writing': return itemsForTrack(track, 'writing', WRITING_TASKS).length
-    case 'reading': return itemsForTrack(track, 'reading', CHAPTERS).length
-  }
+  if (module === 'vocab') return curriculum.levels.length
+  const ids = curriculum.content[module]
+  return ids ? ids.length : CONTENT_TOTALS[module]
 }
 
 /** 六个模块在一条路线上的开放范围，按固定模块顺序返回。 */

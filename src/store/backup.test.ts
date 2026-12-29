@@ -109,6 +109,27 @@ describe('local progress backup', () => {
     expect((await db.userProfile.get(1))?.totalXp).toBe(99)
   })
 
+  it('whitelists fields and recomputes canonical mistake IDs on import', async () => {
+    const dirty = await exportProgressBackup() as unknown as Record<string, unknown>
+    ;(dirty.planet as Record<string, unknown>).injected = 'malicious'
+    ;(dirty.progress as Record<string, unknown>).extraProp = 'strip-me'
+    ;(dirty.progress as Record<string, unknown>).mistakes = [{
+      id: 'forged:ghost-id',
+      module: 'vocab',
+      contentId: 'bank-1',
+      prompt: 'retain',
+      tag: 'word-choice',
+      count: 1,
+      firstAt: 1,
+      lastAt: 2
+    }]
+    await importProgressBackup(dirty)
+    expect(await db.planet.get(1)).not.toHaveProperty('injected')
+    const savedProgress = await db.progress.get(1)
+    expect(savedProgress).not.toHaveProperty('extraProp')
+    expect(savedProgress?.mistakes?.[0]?.id).toBe('vocab:bank-1')
+  })
+
   it('rolls back all user tables when an import write fails', async () => {
     const next = await exportProgressBackup(); next.profile.totalXp = 99
     const fail = () => { throw new Error('disk full') }

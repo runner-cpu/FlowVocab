@@ -2,6 +2,7 @@ export const XP_LEVEL_THRESHOLDS = [0, 500, 1500, 3200, 5600, 8500, 12000, 16200
 export const ACTIVE_VOCAB_TARGET = 600
 const ENERGY_PER_PLANET_LEVEL = 250
 const MAX_PLANET_LEVEL = 10
+export const PLANET_STAGES = ['未启航', '微光萌芽', '潮汐聚能', '航线成形', '星环初现', '海湾繁星', '群山起伏', '云端跃迁', '极光澎湃', '星门开启', '生命繁盛'] as const
 const REVIEWED_WORD_CREDIT = 0.25
 
 export function levelFromXp(totalXp: number): number {

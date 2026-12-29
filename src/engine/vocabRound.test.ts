@@ -61,6 +61,13 @@ describe('vocabulary mission questions', () => {
   it('does not invent distractors when the loaded ECDICT pool is sparse', () => {
     expect(createVocabQuestion(word, [word], 'meaning', { random: () => 0 }).options).toHaveLength(1)
   })
+  it('accepts UK/US spelling equivalents in spelling mode', () => {
+    const ukWord: Word = { ...word, word: 'harbour', meaning: '海港' }
+    const question = createVocabQuestion(ukWord, [ukWord], 'spelling')
+    expect(isVocabAnswerCorrect(question, 'harbor')).toBe(true)
+    expect(isVocabAnswerCorrect(question, 'harbour')).toBe(true)
+    expect(isVocabAnswerCorrect(question, 'harbors')).toBe(false)
+  })
   it('silently reports unavailable speech in an unsupported browser', () => {
     expect(speakWord('explore', 0.9)).toBe(false)
   })

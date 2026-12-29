@@ -96,4 +96,10 @@ for (const entry of ['/assets/', '/data/', '/icons/', '/output/']) {
   assert.match(ignore, new RegExp('^\\' + entry + '$', 'm'))
 }
 
+const offlinePack = read('scripts/pack-offline-delivery.mjs')
+assert.match(offlinePack, /127\.0\.0\.1/, 'offline preview server must bind localhost only')
+assert.match(offlinePack, /rootDir \+ sep/, 'offline preview server must guard directory prefix traversal')
+assert.match(offlinePack, /'\.png': 'image\/png'/, 'offline preview server must serve PNG MIME type')
+assert.match(index, /Content-Security-Policy/, 'index.html must declare a Content-Security-Policy meta tag')
+
 console.log('release quality contract passed')

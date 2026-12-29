@@ -46,11 +46,12 @@ export default function RadarChart({ onModuleSelect }: { onModuleSelect?: (modul
         data: [{ value: [70, 70, 70, 70, 70, 70], name: '目标 70%', lineStyle: { type: 'dashed', color: palette.secondary }, itemStyle: { opacity: 0 } }],
       }, {
         type: 'radar',
-        // 悬停某条维度轴时加深填充，给出「这里可以点」的指针反馈。
-        data: [{ value: values, name: '六维掌握度', areaStyle: { color: palette.accent, opacity: hovered ? 0.34 : 0.25 }, lineStyle: { color: palette.accent, width: 2 }, itemStyle: { color: palette.accent } }],
+        // 使用原生 emphasis 反馈悬停态，避免每次移动指针都触发整图 setOption 重建。
+        emphasis: { areaStyle: { opacity: 0.36 }, lineStyle: { width: 3 } },
+        data: [{ value: values, name: '六维掌握度', areaStyle: { color: palette.accent, opacity: 0.25 }, lineStyle: { color: palette.accent, width: 2 }, itemStyle: { color: palette.accent } }],
       }],
     }
-  }, [hasData, values, appearance, hovered])
+  }, [hasData, values, appearance])
   const onClick = useCallback((params: echarts.ECElementEvent) => {
     const label = typeof params.name === 'string' ? params.name : ''
     const module = moduleForRadarLabel(label)

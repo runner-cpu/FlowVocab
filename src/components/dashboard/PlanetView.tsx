@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Earth, CloudFog } from 'lucide-react'
 import { useProgress } from '../../store/progressStore'
-import { planetLevelFromEnergy } from '../../engine/progression'
+import { PLANET_STAGES, planetLevelFromEnergy } from '../../engine/progression'
+export { PLANET_STAGES }
+import { dayKey } from '../../engine/forget'
 
 /** 与 engine/progression 的每 250 能量一档保持一致。 */
 export const ENERGY_PER_LEVEL = 250
-export const PLANET_STAGES = ['未启航', '微光萌芽', '潮汐聚能', '航线成形', '星环初现', '海湾繁星', '群山起伏', '云端跃迁', '极光澎湃', '星门开启', '生命繁盛']
 
 export function planetStage(level: number): string {
   return PLANET_STAGES[Math.max(0, Math.min(PLANET_STAGES.length - 1, Math.floor(level)))]
@@ -24,7 +25,11 @@ export default function PlanetView({ compact = false }: { compact?: boolean }) {
   const planet = useProgress((s) => s.planet)
   const [showStage, setShowStage] = useState(false)
   if (!planet) return null
-  const stale = Date.now() - planet.lastActive > 86400000 // 超1天未活跃 → 停滞
+  // 按自然日判定停滞：跨过至少 1 个完整日历日未学习才提示，避免昨晚 9 点学、今晚 9 点 05 分误判停滞。
+  const todayStart = new Date()
+  todayStart.setHours(0, 0, 0, 0)
+  const yesterdayStart = todayStart.getTime() - 86400000
+  const stale = planet.lastActive > 0 && planet.lastActive < yesterdayStart && dayKey(planet.lastActive) !== dayKey(Date.now())
   const lv = planet.level
   const stage = planetStage(lv)
   const gap = nextLevelGap(planet.energy)

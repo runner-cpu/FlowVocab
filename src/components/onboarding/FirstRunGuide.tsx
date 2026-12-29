@@ -55,7 +55,7 @@ export default function FirstRunGuide() {
 
   return <div className="guide-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
     <section className="first-run-guide" role="dialog" aria-modal="true" aria-labelledby="first-run-title">
-      <button ref={closeButton} className="guide-close" aria-label="关闭新手指南" onClick={close}><X size={18} /></button>
+      <button ref={closeButton} className="guide-close" aria-label="关闭新手指南" onClick={close}><X size={18} aria-hidden="true" /></button>
       <span className="guide-kicker">FLOWVOCAB EXPEDITION</span><h2 id="first-run-title">选择你的第一条航线</h2><p>首页可选题量和题型。每答完一题，学习记录就会保存到当前浏览器。</p>
       <div className="guide-steps">
         <div><Map aria-hidden="true" /><strong>航线地图</strong><span>按顺序点亮灯塔，或从训练场直接进入已开放的模块。</span></div>

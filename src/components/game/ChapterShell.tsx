@@ -110,7 +110,7 @@ export default function ChapterShell({ module, children, inlineSummary = false }
         <StarRating className="chapter-stars" count={view.stars} max={MAX_STARS} size={15} label={`本章最好成绩：${view.stars} / ${MAX_STARS} 星`} />
         <div className="chapter-strip-actions">
           <span className="muted" style={{ fontSize: 11 }}>星尘 {progress?.stardust ?? 0}</span>
-          {next && <button className="btn btn-ghost" onClick={() => go(next.module)}>下一站：{next.place} <ArrowRight size={15} /></button>}
+          {result && next && <button className="btn btn-ghost" onClick={() => go(next.module)}>下一站：{next.place} <ArrowRight size={15} aria-hidden="true" /></button>}
         </div>
       </div>
       {children}
@@ -123,8 +123,8 @@ export default function ChapterShell({ module, children, inlineSummary = false }
           <StarRating className="chapter-summary-stars" count={result.stars} size={30} label={`本章结算：${result.stars} / 3 星`} />
           <p className="chapter-dust">{result.stardust > 0 ? `获得星尘 +${result.stardust}` : view.stars === MAX_STARS ? '本章星尘已拿满，重玩不再重复掉落' : '超过本章最好星级可获得更多星尘'}</p>
           <div className="chapter-strip-actions" style={{ justifyContent: 'center' }}>
-            <button className="btn btn-ghost" onClick={resetRun}><RotateCcw size={15} /> 再来一轮</button>
-            {next && <button className="btn btn-primary" onClick={() => go(next.module)}>前往下一站 <ArrowRight size={15} /></button>}
+            <button className="btn btn-ghost" onClick={resetRun}><RotateCcw size={15} aria-hidden="true" /> 再来一轮</button>
+            {next && <button className="btn btn-primary" onClick={() => go(next.module)}>前往下一站 <ArrowRight size={15} aria-hidden="true" /></button>}
           </div>
         </section>
       )}

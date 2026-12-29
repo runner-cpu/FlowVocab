@@ -75,7 +75,9 @@ export default function DifficultyFlow() {
   const onHover = useCallback((params: echarts.ECElementEvent) => {
     const candidate = params as { dataIndex?: unknown; value?: unknown }
     if (typeof candidate.dataIndex === 'number' && typeof candidate.value === 'number') {
-      setHovered({ index: candidate.dataIndex, level: candidate.value })
+      const nextIndex = candidate.dataIndex
+      const nextLevel = candidate.value
+      setHovered((prev) => (prev && prev.index === nextIndex && prev.level === nextLevel ? prev : { index: nextIndex, level: nextLevel }))
     }
   }, [])
   const onLeave = useCallback(() => setHovered(null), [])

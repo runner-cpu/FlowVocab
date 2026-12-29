@@ -32,10 +32,23 @@ function runFallback(scenario) {
   const appended = []
   const root = { childElementCount: scenario.mounted ? 1 : 0 }
   const entry = { getAttribute: () => scenario.entrySrc }
+  function fakeNode(tag) {
+    return {
+      tag,
+      id: '',
+      className: '',
+      attrs: {},
+      children: [],
+      setAttribute(name, value) { this.attrs[name] = String(value) },
+      appendChild(child) { this.children.push(child); return child },
+      get textContent() { return this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join('') }
+    }
+  }
   const document = {
     getElementById: (id) => (id === 'root' ? root : appended.find((el) => el.id === id) ?? null),
     querySelectorAll: () => [entry],
-    createElement: () => ({ id: '', setAttribute() {}, innerHTML: '' }),
+    createElement: (tag) => fakeNode(tag),
+    createTextNode: (text) => String(text),
     body: {
       appendChild(el) {
         appended.push(el)
@@ -79,12 +92,13 @@ function runFallback(scenario) {
 test('ships the fallback as a classic script, not a module', () => {
   assert.doesNotMatch(html, /<script type="module">[\s\S]*boot-fallback/, '兜底逻辑不能放进 module')
   assert.match(fallbackSource(), /boot-fallback/, '兜底脚本应当负责创建 #boot-fallback')
+  assert.doesNotMatch(fallbackSource(), /innerHTML/, '兜底脚本不得使用 innerHTML 拼接路径')
 })
 
 test('explains file:// opening instead of blaming the cache', () => {
   const panels = runFallback({ protocol: 'file:', entrySrc: './assets/index-abc.js', mounted: false })
   assert.equal(panels.length, 1, 'file:// 下应当显示兜底面板')
-  const text = panels[0].innerHTML
+  const text = panels[0].textContent
   assert.match(text, /file:\/\//, '要点明是 file:// 直接打开导致的')
   assert.match(text, /ES Module|模块/, '要说明是模块脚本被安全策略拦住')
   assert.match(text, /本地服务器|npm run dev|start-server/, '要给出可执行的替代打开方式')
@@ -94,7 +108,7 @@ test('explains file:// opening instead of blaming the cache', () => {
 test('tells a developer the plain dev entry needs the build tool', () => {
   const panels = runFallback({ protocol: 'http:', entrySrc: './src/main.tsx', mounted: false })
   assert.equal(panels.length, 1, '开发入口直开时应当显示兜底面板')
-  const text = panels[0].innerHTML
+  const text = panels[0].textContent
   assert.match(text, /开发用入口/, '要点明这是开发入口')
   assert.match(text, /npm run dev/, '要给出开发服务器命令')
   assert.match(text, /npm run build[\s\S]*npm run preview/, '要给出预览命令')
@@ -104,7 +118,7 @@ test('tells a developer the plain dev entry needs the build tool', () => {
 test('falls back to actionable steps for a built page that failed to start', () => {
   const panels = runFallback({ protocol: 'https:', entrySrc: './assets/index-abc.js', mounted: false })
   assert.equal(panels.length, 1, '构建产物启动失败时应当显示兜底面板')
-  const text = panels[0].innerHTML
+  const text = panels[0].textContent
   assert.match(text, /刷新|重新加载/, '要给出刷新入口')
   assert.match(text, /换一个浏览器|无痕/, '要给出换浏览器的建议')
   assert.doesNotMatch(text, /开发用入口/, '构建产物里不该说这是开发入口')

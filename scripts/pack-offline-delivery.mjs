@@ -36,7 +36,7 @@ const server = `/**
  */
 import { createServer } from 'node:http'
 import { createReadStream, existsSync, statSync } from 'node:fs'
-import { extname, join, normalize, resolve } from 'node:path'
+import { extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const rootDir = resolve(fileURLToPath(new URL('./', import.meta.url)))
@@ -48,6 +48,7 @@ const TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
@@ -57,9 +58,15 @@ const TYPES = {
 }
 
 const server = createServer((request, response) => {
-  const requested = decodeURIComponent((request.url || '/').split('?')[0])
-  let target = join(rootDir, normalize(requested).replace(/^([/\\\\])+/, ''))
-  if (!target.startsWith(rootDir)) { response.writeHead(403).end('forbidden'); return }
+  let requested
+  try {
+    requested = decodeURIComponent((request.url || '/').split('?')[0])
+  } catch {
+    response.writeHead(400).end('bad request')
+    return
+  }
+  let target = resolve(rootDir, normalize(requested).replace(/^([/\\\\])+/, ''))
+  if (target !== rootDir && !target.startsWith(rootDir + sep)) { response.writeHead(403).end('forbidden'); return }
   if (existsSync(target) && statSync(target).isDirectory()) target = join(target, 'index.html')
   // 单页应用：找不到的路径回退到首页（本站使用 hash 路由，正常不会触发）。
   if (!existsSync(target)) target = join(rootDir, 'index.html')
@@ -67,7 +74,7 @@ const server = createServer((request, response) => {
   createReadStream(target).pipe(response)
 })
 
-server.listen(port, () => {
+server.listen(port, '127.0.0.1', () => {
   console.log('微光港：英语星图 已在本机启动')
   console.log('请在浏览器打开： http://localhost:' + port + '/')
   console.log('（关闭这个窗口即停止服务；不要用 file:// 直接打开 index.html）')

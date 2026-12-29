@@ -199,11 +199,11 @@ describe('learning-route state isolation', () => {
     render(createElement(ReadingGame))
     const secondChapter = CHAPTERS.find((candidate) => candidate.id === 'ch2')!
     fireEvent.click(screen.getByRole('button', { name: new RegExp(secondChapter.title) }))
-    expect(screen.getByText(secondChapter.nodes[secondChapter.start].text)).toBeVisible()
+    expect(document.querySelector('.story-passage')?.textContent).toBe(secondChapter.nodes[secondChapter.start].text)
     act(() => { useUI.getState().setTrack('primary') })
     const primaryChapter = CHAPTERS.find((candidate) => candidate.id === 'ch1')!
     expect(screen.getByRole('button', { name: new RegExp(primaryChapter.title) })).toBeVisible()
-    expect(screen.queryByText(secondChapter.nodes[secondChapter.start].text)).toBeNull()
+    expect(document.querySelector('.story-passage')).toBeNull()
   })
 
   it('reloads the listening pool when the route changes', () => {
@@ -422,7 +422,10 @@ describe('offline error-reason layer', () => {
     expect(card.textContent).toContain(quest.explain!)
     expect(screen.getByRole('button', { name: '收起错因卡片' })).toBeVisible()
 
+    // WCAG 2.2.1: 错因卡不再在 1 秒后自动销毁，学习者可自主阅读后点击「重新作答」清除。
     act(() => { vi.advanceTimersByTime(1000) })
+    expect(document.querySelectorAll('.error-card')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '重新作答' }))
     expect(document.querySelector('.error-card')).toBeNull()
   })
 
@@ -544,7 +547,7 @@ describe('mistake review deep links', () => {
   it('restores the recorded reading chapter node with its quiz', async () => {
     useUI.setState({ reviewTarget: { module: 'reading', contentId: 'ch3:n2b' } })
     render(createElement(ReadingGame))
-    expect(await screen.findByText(/三短三长三短/)).toBeInTheDocument()
+    expect(document.querySelector('.story-passage')?.textContent).toMatch(/three short, three long, three short/i)
     expect(screen.getByText(/考点题/)).toBeInTheDocument()
   })
 })

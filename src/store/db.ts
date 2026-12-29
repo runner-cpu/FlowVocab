@@ -59,3 +59,7 @@ class FlowVocabDB extends Dexie {
 }
 
 export const db = new FlowVocabDB()
+
+db.on('versionchange', () => {
+  db.close()
+})

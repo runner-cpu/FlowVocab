@@ -68,7 +68,10 @@ function readTrack(): LearningTrack {
 }
 
 function applyTheme(theme: 'light' | 'dark') {
-  if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme
+  if (typeof document === 'undefined') return
+  document.documentElement.dataset.theme = theme
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (meta) meta.content = theme === 'dark' ? '#07182a' : '#f3f7fb'
 }
 
 function pageFromHash(hash: string): PageKey {
@@ -147,4 +150,16 @@ if (typeof window !== 'undefined') {
     const page = pageFromHash(window.location.hash)
     if (page !== useUI.getState().page) useUI.setState({ ...clearTargets, page })
   })
+}
+
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  const onSchemeChange = (event: MediaQueryListEvent) => {
+    const stored = readPreference('flowvocab-theme')
+    if (stored === 'dark' || stored === 'light') return
+    const next = event.matches ? 'dark' : 'light'
+    applyTheme(next)
+    useUI.setState({ theme: next })
+  }
+  media.addEventListener?.('change', onSchemeChange)
 }

@@ -19,6 +19,7 @@ data-src/
 .work/
 .zcode/
 .mimosa/
+.superpowers/
 
 # 参赛打包产物（PDF、视频、截图与压缩包，体积大，可按文档重新生成）
 submission/

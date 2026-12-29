@@ -65,6 +65,12 @@ export const SoundBank = {
   click() {
     tone(420, 0.06, 'sine', 0.06)
   },
+  key() {
+    tone(760, 0.032, 'triangle', 0.055)
+  },
+  keyError() {
+    tone(210, 0.06, 'sawtooth', 0.05)
+  },
   done() {
     tone(523, 0.12, 'triangle', 0.13)
     tone(659, 0.12, 'triangle', 0.13, 0.1)

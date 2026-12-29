@@ -231,6 +231,7 @@ export default function DialogueMode({ scene, passedIds, onScored, onSceneComple
       <p className="dialogue-hero-label">场景示范 · 当前题目可播放</p>
       <p className="dialogue-hero-line" lang="en">{scene.heroLine}</p>
       {!ttsSupport && <p className="dialogue-note" role="note">当前浏览器不支持朗读，可以直接阅读场景示范，再按中文提示完成本题。</p>}
+      {recSupport && <p className="dialogue-note" role="note">语音识别由浏览器提供，可能需要联网；也可随时改用打字作答。</p>}
       <button type="button" className="btn btn-primary dialogue-action" onClick={speak} disabled={speaking || !ttsSupport}>
         {speaking ? '正在播放…' : '播放本题示范'}
       </button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMeaning, sameMeaning } from './meaning'
+import { formatMeaning, formatShortMeaning, sameMeaning } from './meaning'
 
 describe('meaning formatting', () => {
   it('turns literal escape sequences into readable separators', () => {
@@ -31,5 +31,13 @@ describe('meaning formatting', () => {
   it('compares meanings after formatting so distractors cannot duplicate', () => {
     expect(sameMeaning('n. 网\\nvt. 净赚', 'n. 网；vt. 净赚')).toBe(true)
     expect(sameMeaning('n. 网', 'n. 罗网')).toBe(false)
+  })
+})
+
+describe('formatShortMeaning', () => {
+  it('strips domain tags and keeps concise core senses for option buttons', () => {
+    expect(formatShortMeaning('n. 袭击\n[计] 廉价磁盘冗余阵列\n[医] 突发性病变')).toBe('n. 袭击；廉价磁盘冗余阵列')
+    expect(formatShortMeaning('[医] 慢性的；长期的；惯常的；一再发生的')).toBe('慢性的；长期的')
+    expect(formatShortMeaning('n. 这是一段非常非常长的单一释义用于测试超出四十四字符上限时会被安全截断并保留省略号展示给学习者')).toMatch(/…$/)
   })
 })

@@ -17,13 +17,7 @@ import { applyChapterResult, starsForResult, convertStardustToEnergy, CHAPTERS a
 import { ACTIVE_VOCAB_TARGET, planetLevelFromEnergy, vocabMasteryScore } from '../engine/progression'
 import { recordMistake, resolveMistake, type MistakeInput } from '../engine/mistakes'
 import { deriveProfileProgress } from './progressModel'
-import {
-  WORDS,
-  GRAMMAR_NODES,
-  SENTENCE_QUESTS,
-  LISTENING_ITEMS,
-  CHAPTERS
-} from '../data'
+import { CONTENT_TOTALS } from '../data/curriculumCounts'
 import type {
   FeedbackEvent,
   ModuleKey,
@@ -36,8 +30,13 @@ import type {
   Radar
 } from '../types'
 
-// 会话内滚动用时（用于动态中位数）
-let rollingTimes: number[] = []
+// 按模块分开统计滚动用时，避免拼写/长难句思考时间污染选择题速度中位数
+let rollingTimesByModule: Partial<Record<ModuleKey, number[]>> = {}
+const TAB_ID = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+  ? crypto.randomUUID()
+  : `tab-${Math.random().toString(36).slice(2)}`
+const SYNC_CHANNEL = 'flowvocab-sync'
+let syncChannel: BroadcastChannel | null = null
 let pendingWrites: Promise<void> = Promise.resolve()
 let writeQueue: (() => Promise<void>)[] = []
 let writesBlocked = false
@@ -59,10 +58,26 @@ function requestDurableStorage(): Promise<boolean> | null {
   return durableStorageRequest
 }
 
+async function runWithCrossTabLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (!locks?.request) return task()
+  return locks.request('flowvocab-write', () => task())
+}
+
+export function notifyExternalSync(reason: 'write' | 'import' | 'reset'): void {
+  if (typeof BroadcastChannel === 'undefined') return
+  try {
+    syncChannel ??= new BroadcastChannel(SYNC_CHANNEL)
+    syncChannel.postMessage({ type: 'sync', reason, tabId: TAB_ID, at: Date.now() })
+  } catch {
+    // 浏览器不支持或信道关闭时静默忽略，单标签功能不受影响。
+  }
+}
+
 async function drainWrites(): Promise<void> {
   while (!writesBlocked && writeQueue.length) {
     try {
-      await writeQueue[0]()
+      await runWithCrossTabLock(() => writeQueue[0]())
       writeQueue.shift()
     } catch {
       // Keep the failed operation at the head. Session transitions and subsequent
@@ -150,12 +165,12 @@ function median(arr: number[]): number {
 
 function normalizedProgress(progress: Progress): Progress {
   const sentenceFloor = progress.completedSentenceIds === undefined
-    ? Math.max(progress.legacySentenceFloor ?? 0, Math.min(progress.sentencePassed, SENTENCE_QUESTS.length))
+    ? Math.max(progress.legacySentenceFloor ?? 0, Math.min(progress.sentencePassed, CONTENT_TOTALS.sentence))
     : progress.legacySentenceFloor ?? 0
   const listeningFloor = progress.completedListeningIds === undefined
-    ? Math.max(progress.legacyListeningFloor ?? 0, Math.min(progress.listeningPassed, LISTENING_ITEMS.length))
+    ? Math.max(progress.legacyListeningFloor ?? 0, Math.min(progress.listeningPassed, CONTENT_TOTALS.listening))
     : progress.legacyListeningFloor ?? 0
-  const readingFloor = Math.min(progress.readingDone, CHAPTERS.length)
+  const readingFloor = Math.min(progress.readingDone, CONTENT_TOTALS.reading)
   const chapterStars = Object.fromEntries(Object.entries(progress.chapterStars ?? {})
     .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]))
     .map(([id, value]) => [id, Math.max(0, Math.min(3, Math.floor(value)))]))
@@ -165,9 +180,9 @@ function normalizedProgress(progress: Progress): Progress {
     stardust: Math.max(0, Math.floor(progress.stardust ?? 0)),
     legacySentenceFloor: sentenceFloor,
     legacyListeningFloor: listeningFloor,
-    sentencePassed: Math.min(SENTENCE_QUESTS.length, Math.max(sentenceFloor, progress.completedSentenceIds?.length ?? 0)),
-    listeningPassed: Math.min(LISTENING_ITEMS.length, Math.max(listeningFloor, progress.completedListeningIds?.length ?? 0)),
-    readingDone: Math.min(CHAPTERS.length, Math.max(readingFloor, new Set(Object.keys(progress.narrative ?? {})).size)),
+    sentencePassed: Math.min(CONTENT_TOTALS.sentence, Math.max(sentenceFloor, progress.completedSentenceIds?.length ?? 0)),
+    listeningPassed: Math.min(CONTENT_TOTALS.listening, Math.max(listeningFloor, progress.completedListeningIds?.length ?? 0)),
+    readingDone: Math.min(CONTENT_TOTALS.reading, Math.max(readingFloor, new Set(Object.keys(progress.narrative ?? {})).size)),
   }
 }
 
@@ -185,13 +200,13 @@ export function computeRadar(progress: Progress, userWords: UserWord[]): Radar {
   // 词库总量：真实大纲词库优先（wordBank），未加载时用内置示例
   const radar: Radar = {
     vocab: vocabMasteryScore(mastered, userWords.filter(w => w.status !== 'mastered' && w.total > 0).length, ACTIVE_VOCAB_TARGET),
-    grammar: Math.min(100, Math.round((skillLit / Math.max(GRAMMAR_NODES.length, 1)) * 100)),
-    sentence: Math.min(100, Math.round((progress.sentencePassed / Math.max(SENTENCE_QUESTS.length, 1)) * 100)),
-    listening: Math.min(100, Math.round((progress.listeningPassed / Math.max(LISTENING_ITEMS.length, 1)) * 100)),
+    grammar: Math.min(100, Math.round((skillLit / Math.max(CONTENT_TOTALS.grammar, 1)) * 100)),
+    sentence: Math.min(100, Math.round((progress.sentencePassed / Math.max(CONTENT_TOTALS.sentence, 1)) * 100)),
+    listening: Math.min(100, Math.round((progress.listeningPassed / Math.max(CONTENT_TOTALS.listening, 1)) * 100)),
     writing: progress.writingDone
       ? Math.min(100, Math.round((progress.writingScoreSum / (progress.writingDone * 5)) * 100))
       : 0,
-    reading: Math.min(100, Math.round((progress.readingDone / Math.max(CHAPTERS.length, 1)) * 100))
+    reading: Math.min(100, Math.round((progress.readingDone / Math.max(CONTENT_TOTALS.reading, 1)) * 100))
   }
   return radar
 }
@@ -229,6 +244,10 @@ interface ProgressStore {
   answer: (opts: { module: ModuleKey; wordId?: string; correct: boolean; timeMs: number; medianMs?: number; hintUsed?: boolean; mistake?: MistakeInput }) => Promise<void>
   /** 同一条内容再次答对时移出错题本。 */
   clearMistake: (module: ModuleKey, contentId: string) => Promise<void>
+  /** 将已熟练掌握的单词标记为熟词跳过，直接进入长周期复习。 */
+  markWordKnown: (wordId: string) => Promise<void>
+  /** 从阅读或语境中一键收藏生词进入到期复习队列。 */
+  collectWord: (wordId: string) => Promise<void>
   completeGrammarNode: (nodeId: string) => Promise<void>
   passSentence: (questId?: string) => Promise<void>
   passListening: (itemId?: string) => Promise<void>
@@ -310,14 +329,28 @@ export const useProgress = create<ProgressStore>((set, get) => ({
       progress.radar = computeRadar(progress, userWords)
       await db.progress.put(progress)
     }
-    rollingTimes = []
+    rollingTimesByModule = {}
     if (!writesPaused && !transitionRequested) {
       writeQueue = []
       writesBlocked = false
     }
 
     const durableStorage = await requestDurableStorage()
-    set({ ready: true, profile, planet, progress, daily: daily ?? null, userWords, saveError: null, initError: null, durableStorage: durableStorage ?? get().durableStorage })
+    set({
+      ready: true,
+      profile,
+      planet,
+      progress,
+      daily: daily ?? null,
+      userWords,
+      session: { ...emptySession },
+      combo: createComboState(),
+      difficulty: createDifficultyState(),
+      feedback: null,
+      saveError: null,
+      initError: null,
+      durableStorage: durableStorage ?? get().durableStorage
+    })
     SoundBank.setVolume(profile.settings.volume)
     SoundBank.setMuted(profile.settings.zenMode)
     } catch {
@@ -334,7 +367,7 @@ export const useProgress = create<ProgressStore>((set, get) => ({
   retryInit: async () => get().init(),
 
   startSession: (module) => serializeWrite(async () => {
-    rollingTimes = []
+    rollingTimesByModule[module] = []
     set({ session: { ...emptySession, module }, combo: createComboState(), difficulty: createDifficultyState() })
   }),
 
@@ -365,8 +398,9 @@ export const useProgress = create<ProgressStore>((set, get) => ({
   answer: ({ module, wordId, correct, timeMs, medianMs, hintUsed, mistake }) => serializeWrite(async (now) => {
     const s = get()
     if (!s.profile || !s.planet || !s.progress) return
-    const med = medianMs ?? median(rollingTimes)
-    const nextRollingTimes = [...rollingTimes, timeMs].slice(-20)
+    const moduleTimes = rollingTimesByModule[module] ?? []
+    const med = medianMs ?? median(moduleTimes)
+    const nextRollingTimes = [...moduleTimes, timeMs].slice(-20)
     const st = get().session
 
     const today = dayKey(now)
@@ -416,8 +450,14 @@ export const useProgress = create<ProgressStore>((set, get) => ({
         uw = { id: wordId, wordId, status: 'new', correct: 0, total: 0, lastReview: null, nextReview: now, interval: 0, quality: 0, successfulReviews: 0 }
       }
       const successfulReviews = normalizeSuccessfulReviews(uw.status, uw.successfulReviews)
-      const reviewProgress = updateReviewProgress(uw.status, q, successfulReviews)
-      const interval = nextInterval(uw.interval, q, successfulReviews)
+      // 防刷间隔校验：未到期的词提前再答对时，不虚增间隔天数与连续成功次数；
+      // 但首次学习或上次刚答错（successfulReviews === 0）仍正常进入第 1 档。
+      const earlyRepeat = correct && uw.lastReview !== null && uw.nextReview > now && successfulReviews > 0
+      const reviewProgress = earlyRepeat
+        ? { status: uw.status === 'new' ? 'learning' as const : uw.status, successfulReviews }
+        : updateReviewProgress(uw.status, q, successfulReviews)
+      const interval = earlyRepeat ? uw.interval : nextInterval(uw.interval, q, successfulReviews)
+      const nextReview = earlyRepeat ? uw.nextReview : now + interval * 86400000
       uw = {
         ...uw,
         status: reviewProgress.status,
@@ -426,7 +466,7 @@ export const useProgress = create<ProgressStore>((set, get) => ({
         total: uw.total + 1,
         lastReview: now,
         interval,
-        nextReview: now + interval * 86400000,
+        nextReview,
         quality: q
       }
       userWords = [...userWords.filter((w) => w.wordId !== wordId), uw]
@@ -463,7 +503,7 @@ export const useProgress = create<ProgressStore>((set, get) => ({
       if (module === 'vocab' && word) await db.userWords.put(word)
       await db.progress.put(progress)
     })
-    rollingTimes = nextRollingTimes
+    rollingTimesByModule[module] = nextRollingTimes
     set({
       combo: comboRes.state,
       difficulty: diffRes.state,
@@ -475,6 +515,7 @@ export const useProgress = create<ProgressStore>((set, get) => ({
       userWords,
       progress
     })
+    notifyExternalSync('write')
     try {
       if (!profile.settings.zenMode) {
         const t = comboRes.feedback.type
@@ -516,6 +557,54 @@ export const useProgress = create<ProgressStore>((set, get) => ({
     const progress: Progress = { ...s.progress, mistakes: next }
     await db.progress.put(progress)
     set({ progress })
+    notifyExternalSync('write')
+  }),
+
+  markWordKnown: (wordId) => serializeWrite(async (now) => {
+    const s = get()
+    if (!s.progress || !wordId) return
+    const existing = s.userWords.find((w) => w.wordId === wordId)
+    const known: UserWord = {
+      id: existing?.id ?? wordId,
+      wordId,
+      status: 'mastered',
+      correct: (existing?.correct ?? 0) + 1,
+      total: (existing?.total ?? 0) + 1,
+      lastReview: now,
+      nextReview: now + 30 * 86400000,
+      interval: 30,
+      quality: 2,
+      successfulReviews: Math.max(existing?.successfulReviews ?? 0, 5)
+    }
+    const userWords = [...s.userWords.filter((w) => w.wordId !== wordId), known]
+    const progress: Progress = {
+      ...s.progress,
+      mistakes: resolveMistake(s.progress.mistakes ?? [], 'vocab', wordId)
+    }
+    progress.radar = computeRadar(progress, userWords)
+    await db.transaction('rw', [db.userWords, db.progress], async () => {
+      await db.userWords.put(known)
+      await db.progress.put(progress)
+    })
+    set({ userWords, progress })
+    notifyExternalSync('write')
+  }),
+
+  collectWord: (wordId) => serializeWrite(async (now) => {
+    const s = get()
+    if (!s.progress || !wordId) return
+    const existing = s.userWords.find((w) => w.wordId === wordId)
+    const collected: UserWord = existing
+      ? { ...existing, nextReview: Math.min(existing.nextReview, now), status: existing.status === 'mastered' ? 'learning' : existing.status }
+      : { id: wordId, wordId, status: 'learning', correct: 0, total: 0, lastReview: null, nextReview: now, interval: 0, quality: 0, successfulReviews: 0 }
+    const userWords = [...s.userWords.filter((w) => w.wordId !== wordId), collected]
+    const progress: Progress = { ...s.progress, radar: computeRadar(s.progress, userWords) }
+    await db.transaction('rw', [db.userWords, db.progress], async () => {
+      await db.userWords.put(collected)
+      await db.progress.put(progress)
+    })
+    set({ userWords, progress })
+    notifyExternalSync('write')
   }),
 
   completeGrammarNode: (nodeId) => serializeWrite(async () => {
@@ -536,7 +625,7 @@ export const useProgress = create<ProgressStore>((set, get) => ({
     const current = normalizedProgress(s.progress)
     const ids = questId ? [...(current.completedSentenceIds ?? []), questId] : current.completedSentenceIds
     const progress: Progress = { ...current,
-      sentencePassed: questId ? Math.min(SENTENCE_QUESTS.length, Math.max(s.progress.legacySentenceFloor ?? 0, ids?.length ?? 0)) : s.progress.sentencePassed + 1,
+      sentencePassed: questId ? Math.min(CONTENT_TOTALS.sentence, Math.max(s.progress.legacySentenceFloor ?? 0, ids?.length ?? 0)) : s.progress.sentencePassed + 1,
       ...(ids ? { completedSentenceIds: ids } : {}) }
     progress.radar = computeRadar(progress, s.userWords)
     await db.progress.put(progress)
@@ -549,7 +638,7 @@ export const useProgress = create<ProgressStore>((set, get) => ({
     const current = normalizedProgress(s.progress)
     const ids = itemId ? [...(current.completedListeningIds ?? []), itemId] : current.completedListeningIds
     const progress: Progress = { ...current,
-      listeningPassed: itemId ? Math.min(LISTENING_ITEMS.length, Math.max(s.progress.legacyListeningFloor ?? 0, ids?.length ?? 0)) : s.progress.listeningPassed + 1,
+      listeningPassed: itemId ? Math.min(CONTENT_TOTALS.listening, Math.max(s.progress.legacyListeningFloor ?? 0, ids?.length ?? 0)) : s.progress.listeningPassed + 1,
       ...(ids ? { completedListeningIds: ids } : {}) }
     progress.radar = computeRadar(progress, s.userWords)
     await db.progress.put(progress)
@@ -658,3 +747,16 @@ export const useProgress = create<ProgressStore>((set, get) => ({
 
   clearFeedback: () => set({ feedback: null })
 }))
+
+if (typeof BroadcastChannel !== 'undefined') {
+  try {
+    syncChannel = new BroadcastChannel(SYNC_CHANNEL)
+    syncChannel.addEventListener('message', (event: MessageEvent<{ type?: string; tabId?: string }>) => {
+      if (event.data?.type !== 'sync' || event.data.tabId === TAB_ID) return
+      if (writesPaused || transitionRequested || writesBlocked) return
+      void useProgress.getState().init(true)
+    })
+  } catch {
+    syncChannel = null
+  }
+}

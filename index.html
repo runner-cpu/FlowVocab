@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="theme-color" content="#082949" />
   <link rel="preload" as="image" type="image/webp" fetchpriority="high"
         imagesrcset="./assets/neon-harbor-quest-768.webp 768w, ./assets/neon-harbor-quest-1280.webp 1280w"
@@ -64,44 +65,64 @@
         }
         return false
       }
-      function panelHtml() {
+      function node(tag, cls, parts) {
+        var el = document.createElement(tag)
+        if (cls) el.className = cls
+        for (var i = 0; i < parts.length; i += 1) {
+          var part = parts[i]
+          if (typeof part === 'string') el.appendChild(document.createTextNode(part))
+          else el.appendChild(part)
+        }
+        return el
+      }
+      function code(text) { return node('code', '', [text]) }
+      function link(href, text) {
+        var a = node('a', '', [text])
+        a.setAttribute('href', href)
+        return a
+      }
+      function buildBody(el) {
         // file:// 下 ES Module 一定被 CORS 拦住，不管入口是源码还是打包产物。
         // 这条要先判，否则会给出「清缓存」这类对不上原因的建议。
         if (location.protocol === 'file:') {
-          return '<p>这个页面被用 file:// 直接打开了。本站是 ES Module 应用，浏览器出于安全策略不允许这样加载脚本，所以停在空白页。</p>' +
-            '<p class="lead">请改用本地服务器打开：</p>' +
-            '<ol>' +
-            '<li>在项目目录执行 <code>npm run dev</code>，再打开终端提示的地址。</li>' +
-            '<li>或执行 <code>npm run build</code> 后运行 <code>npm run preview</code>。</li>' +
-            '<li>离线交付包请用包内的「启动.bat」或 <code>node start-server.mjs</code>，再打开 http://localhost:8080/。</li>' +
-            '</ol>' +
-            '<p class="note">也可以直接体验线上版本：<a href="https://runner-cpu.github.io/FlowVocab/">runner-cpu.github.io/FlowVocab</a></p>'
+          el.appendChild(node('p', '', ['这个页面被用 file:// 直接打开了。本站是 ES Module 应用，浏览器出于安全策略不允许这样加载脚本，所以停在空白页。']))
+          el.appendChild(node('p', 'lead', ['请改用本地服务器打开：']))
+          el.appendChild(node('ol', '', [
+            node('li', '', ['在项目目录执行 ', code('npm run dev'), '，再打开终端提示的地址。']),
+            node('li', '', ['或执行 ', code('npm run build'), ' 后运行 ', code('npm run preview'), '。']),
+            node('li', '', ['离线交付包请用包内的「启动.bat」或 ', code('node start-server.mjs'), '，再打开 http://localhost:8080/。'])
+          ]))
+          el.appendChild(node('p', 'note', ['也可以直接体验线上版本：', link('https://runner-cpu.github.io/FlowVocab/', 'runner-cpu.github.io/FlowVocab')]))
+          return
         }
         if (entryIsDevSource()) {
-          return '<p>这个 index.html 是开发用入口，需要构建工具才能运行，直接打开会停在空白页。</p>' +
-            '<p class="lead">请改用下面任意一种方式打开：</p>' +
-            '<ol>' +
-            '<li>本地开发：在项目目录执行 <code>npm run dev</code>，再打开终端提示的地址。</li>' +
-            '<li>本地预览：执行 <code>npm run build</code>，再执行 <code>npm run preview</code>。</li>' +
-            '<li>直接体验线上版本：<a href="https://runner-cpu.github.io/FlowVocab/">runner-cpu.github.io/FlowVocab</a></li>' +
-            '</ol>' +
-            '<p class="note">离线交付包请使用包内的「启动.bat」或 <code>start-server.mjs</code>，不要直接双击其中的 index.html。</p>'
+          el.appendChild(node('p', '', ['这个 index.html 是开发用入口，需要构建工具才能运行，直接打开会停在空白页。']))
+          el.appendChild(node('p', 'lead', ['请改用下面任意一种方式打开：']))
+          el.appendChild(node('ol', '', [
+            node('li', '', ['本地开发：在项目目录执行 ', code('npm run dev'), '，再打开终端提示的地址。']),
+            node('li', '', ['本地预览：执行 ', code('npm run build'), '，再执行 ', code('npm run preview'), '。']),
+            node('li', '', ['直接体验线上版本：', link('https://runner-cpu.github.io/FlowVocab/', 'runner-cpu.github.io/FlowVocab')])
+          ]))
+          el.appendChild(node('p', 'note', ['离线交付包请使用包内的「启动.bat」或 ', code('start-server.mjs'), '，不要直接双击其中的 index.html。']))
+          return
         }
-        return '<p>页面脚本没有正常启动，可能没有加载完，或者被浏览器扩展、网络策略拦住了。</p>' +
-          '<p class="lead">可以这样处理：</p>' +
-          '<ol>' +
-          '<li>先刷新一次：<a href="' + location.pathname + location.search + '">重新加载页面</a>。</li>' +
-          '<li>仍然空白时，换一个浏览器或用无痕窗口再打开一次。</li>' +
-          '<li>如果之前装过旧版本，可在浏览器设置里清除本站缓存后重试；学习进度存在本机，清缓存前建议先备份。</li>' +
-          '</ol>' +
-          '<p class="note">你的学习数据保存在本机浏览器里，刷新或清缓存都不会上传到任何服务器。</p>'
+        var reloadHref = (location.pathname || '/') + (location.search || '')
+        el.appendChild(node('p', '', ['页面脚本没有正常启动，可能没有加载完，或者被浏览器扩展、网络策略拦住了。']))
+        el.appendChild(node('p', 'lead', ['可以这样处理：']))
+        el.appendChild(node('ol', '', [
+          node('li', '', ['先刷新一次：', link(reloadHref, '重新加载页面'), '。']),
+          node('li', '', ['仍然空白时，换一个浏览器或用无痕窗口再打开一次。']),
+          node('li', '', ['如果之前装过旧版本，可在浏览器设置里清除本站缓存后重试；学习进度存在本机，清缓存前建议先备份。'])
+        ]))
+        el.appendChild(node('p', 'note', ['你的学习数据保存在本机浏览器里，刷新或清缓存都不会上传到任何服务器。']))
       }
       function panel() {
         if (document.getElementById('boot-fallback')) return
         var el = document.createElement('div')
         el.id = 'boot-fallback'
         el.setAttribute('role', 'alert')
-        el.innerHTML = '<h1>微光港：英语星图</h1>' + panelHtml()
+        el.appendChild(node('h1', '', ['微光港：英语星图']))
+        buildBody(el)
         document.body.appendChild(el)
       }
       window.addEventListener('load', function () {

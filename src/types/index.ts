@@ -138,6 +138,8 @@ export interface NarrativeChoice {
 export interface NarrativeNode {
   id: string
   text: string
+  /** 可选中文译文，供阅读模块按需切换对照。 */
+  textCn?: string
   choices: NarrativeChoice[]
 }
 

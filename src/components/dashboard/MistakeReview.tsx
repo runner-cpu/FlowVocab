@@ -77,10 +77,10 @@ export default function MistakeReview() {
   if (records.length === 0) {
     return (
       <section className="card mistake-card" aria-labelledby={title}>
-        <div className="card-title" id={title}><ClipboardList size={16} /> 错题回顾 <span className="chart-hint">答错会自动收进这里</span></div>
+        <div className="card-title" id={title}><ClipboardList size={16} aria-hidden="true" /> 错题回顾 <span className="chart-hint">答错会自动收进这里</span></div>
         <p className="muted mistake-empty">还没有错题。答错后可以在这里查看答案，也可以直接重练。</p>
         <div className="mistake-actions">
-          <button className="btn btn-ghost" onClick={() => go('vocab')}>去练一轮 <ArrowRight size={15} /></button>
+          <button className="btn btn-ghost" onClick={() => go('vocab')}>去练一轮 <ArrowRight size={15} aria-hidden="true" /></button>
         </div>
       </section>
     )
@@ -89,7 +89,7 @@ export default function MistakeReview() {
   return (
     <section className="card mistake-card" aria-labelledby={title}>
       <div className="card-title" id={title}>
-        <ClipboardList size={16} /> 错题回顾
+        <ClipboardList size={16} aria-hidden="true" /> 错题回顾
         <span className="chart-hint">{summary.total} 条待回看</span>
       </div>
       <p className="muted mistake-intro">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Puzzle, Wrench } from 'lucide-react'
+import { Check, Puzzle, Wrench, X } from 'lucide-react'
 import { elapsedSince } from '../../../engine/sessionTiming'
 import { useProgress } from '../../../store/progressStore'
 import { SENTENCE_QUESTS } from '../../../data/sentences'
@@ -189,10 +189,15 @@ export default function SentenceGame() {
       }
     })
     tally.current = { total: tally.current.total + 1, correct: tally.current.correct + (correct ? 1 : 0) }
-    advanceTimer.current = window.setTimeout(() => {
-      advanceTimer.current = null
-      if (correct) { void passSentence(quest.id); chapterResult.report(tally.current.total, tally.current.correct); nextQuestion() } else { setAnswered(false); setAnswerPicked(null); setErrorCard(null) }
-    }, correct ? 1300 : 1000)
+    // 答错时保留错因卡由学习者自主阅读后重试，避免 1 秒后自动销毁打断复盘（WCAG 2.2.1）。
+    if (correct) {
+      advanceTimer.current = window.setTimeout(() => {
+        advanceTimer.current = null
+        void passSentence(quest.id)
+        chapterResult.report(tally.current.total, tally.current.correct)
+        nextQuestion()
+      }, 1300)
+    }
   }
   const bucketCorrect = (bucket: Bucket) => quest?.type === 'puzzle' && quest.segments!.filter((segment) => segment.bucket === bucket).every((segment) => placed[quest.segments!.findIndex((candidate) => candidate === segment)] === bucket)
   // 译文选项按题目 id 重排，避免正确译文长期固定在第一位。
@@ -222,6 +227,6 @@ export default function SentenceGame() {
       <div className="buckets mt14">{(['main', 'clause', 'modifier'] as Bucket[]).map((bucket) => <div key={bucket} className={`bucket ${bucketCorrect(bucket) ? 'correct' : ''}`} role="button" tabIndex={0} aria-label={`将选中片段放入${bucketNames[bucket]}`} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (dragged !== null) placeSeg(dragged, bucket) }} onClick={() => { if (picked !== null) placeSeg(picked, bucket) }} onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && picked !== null) { event.preventDefault(); placeSeg(picked, bucket) } }}><h5>{bucketNames[bucket]}</h5><div className="bucket-content">{quest.segments!.filter((_, index) => placed[index] === bucket).map((segment, index) => <span key={index} className="chip">{segment.text}</span>)}</div></div>)}</div>
       <div className="interaction-actions"><button className="btn btn-ghost" disabled={previousPlaced === null} onClick={() => { if (previousPlaced !== null) { setPlaced(previousPlaced); setPreviousPlaced(null); setAnnouncement('已撤回上一步'); setErrorCard(null) } }}>撤回上一步</button><button className="btn btn-ghost" onClick={() => resetPuzzle()}>重置本题</button></div>{errorCard && <ErrorCard tag={errorCard.tag} chosen={errorCard.chosen} correctAnswer={errorCard.correctAnswer} explain={errorCard.explain} onDismiss={() => setErrorCard(null)} />}<p className="sr-only" aria-live="polite">{announcement}</p>
     </>}
-    {quest.type === 'translate' && <><div className="options mt14">{translateView.map((option, index) => { let className = 'option'; if (answered) { if (option.correct) className += ' correct'; else if (answerPicked === option.sourceIndex) className += ' wrong' } return <button key={option.text} className={className} disabled={answered} onClick={() => onTranslate(index)}><kbd aria-hidden="true">{index + 1}</kbd><span>{option.text}</span></button> })}</div>{answered && <div className="explain-box">{quest.explain}</div>}{errorCard && <ErrorCard tag={errorCard.tag} chosen={errorCard.chosen} correctAnswer={errorCard.correctAnswer} explain={errorCard.explain} onDismiss={() => setErrorCard(null)} />}<p className="interaction-hint muted mt8">{answered ? (answerPicked === quest.answer ? '答对了，正在进入下一题…' : 'Enter 重新作答') : `数字键 1–${translateView.length} 选择译文`}</p></>}
+    {quest.type === 'translate' && <><div className="options mt14">{translateView.map((option, index) => { let className = 'option'; if (answered) { if (option.correct) className += ' correct'; else if (answerPicked === option.sourceIndex) className += ' wrong' } return <button key={option.text} className={className} disabled={answered} onClick={() => onTranslate(index)}><kbd aria-hidden="true">{index + 1}</kbd><span>{option.text}</span>{answered && option.correct && <span role="img" aria-label="正确答案"><Check size={15} aria-hidden /></span>}{answered && !option.correct && answerPicked === option.sourceIndex && <span role="img" aria-label="本次答错"><X size={15} aria-hidden /></span>}</button> })}</div>{answered && answerPicked === quest.answer && <div className="explain-box">{quest.explain}</div>}{errorCard && <ErrorCard tag={errorCard.tag} chosen={errorCard.chosen} correctAnswer={errorCard.correctAnswer} explain={errorCard.explain} onDismiss={() => setErrorCard(null)} />}{answered && answerPicked !== quest.answer && <div className="mt8"><button type="button" className="btn btn-ghost" onClick={() => { setAnswered(false); setAnswerPicked(null); setErrorCard(null) }}>重新作答</button></div>}<p className="interaction-hint muted mt8">{answered ? (answerPicked === quest.answer ? '答对了，正在进入下一题…' : 'Enter 重新作答') : `数字键 1–${translateView.length} 选择译文`}</p></>}
   </div></div>
 }

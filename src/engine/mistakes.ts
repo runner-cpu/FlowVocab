@@ -124,22 +124,24 @@ export function sanitizeMistakes(value: unknown): MistakeRecord[] {
     const record = item as Partial<MistakeRecord>
     if (typeof record.id !== 'string' || !record.id) continue
     if (!modules.includes(record.module as ModuleKey)) continue
-    if (typeof record.contentId !== 'string' || !record.contentId) continue
+    if (typeof record.contentId !== 'string' || !record.contentId || record.contentId.length > 160) continue
     if (typeof record.prompt !== 'string') continue
     if (typeof record.tag !== 'string') continue
     const firstAt = Number(record.firstAt)
     const lastAt = Number(record.lastAt)
     const count = Number(record.count)
     if (!Number.isFinite(firstAt) || !Number.isFinite(lastAt) || !Number.isFinite(count) || count < 1) continue
-    byId.set(record.id, {
-      id: record.id,
+    // 强制按 module:contentId 重算规范 ID，避免导入畸形备份时产生无法消除的幽灵错题。
+    const canonicalId = mistakeId(record.module as ModuleKey, record.contentId)
+    byId.set(canonicalId, {
+      id: canonicalId,
       module: record.module as ModuleKey,
       contentId: record.contentId,
       prompt: clip(record.prompt),
-      chosen: typeof record.chosen === 'string' ? record.chosen : undefined,
-      correctAnswer: typeof record.correctAnswer === 'string' ? record.correctAnswer : undefined,
+      chosen: typeof record.chosen === 'string' ? record.chosen.slice(0, 200) : undefined,
+      correctAnswer: typeof record.correctAnswer === 'string' ? record.correctAnswer.slice(0, 200) : undefined,
       tag: (ERROR_TAGS as readonly string[]).includes(String(record.tag)) ? (record.tag as ErrorTag) : 'generic',
-      explain: typeof record.explain === 'string' ? record.explain : undefined,
+      explain: typeof record.explain === 'string' ? record.explain.slice(0, 400) : undefined,
       count: Math.floor(count),
       firstAt,
       lastAt

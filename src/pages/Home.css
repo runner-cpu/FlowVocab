@@ -156,3 +156,9 @@
   .scene-card { padding: 10px; }
   .scene-copy small { line-height: 1.4; }
 }
+
+/* Asymmetric Bento polish: primary card leads, compact secondary grid reduces vertical scroll */
+@media (min-width: 1024px) {
+  .learning-scenes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .scene-card { min-height: 176px; aspect-ratio: auto; }
+}

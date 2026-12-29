@@ -58,7 +58,7 @@ export default function Dashboard() {
 
   return (
     <div className="growth-page">
-      <div className="growth-heading"><div><div className="growth-kicker"><Activity size={15} /> 学习数据</div><h1>成长图谱</h1><p>看见自己的进步，找到下一步的方向。</p></div><div className="range-switcher" role="group" aria-label="热力图时间范围">{([7, 30, 90] as const).map((item) => <button key={item} aria-pressed={range === item} className={range === item ? 'active' : ''} onClick={() => setRange(item)}>{item}天</button>)}</div></div>
+      <div className="growth-heading"><div><div className="growth-kicker"><Activity size={15} aria-hidden="true" /> 学习数据</div><h1>成长图谱</h1><p>看见自己的进步，找到下一步的方向。</p></div><div className="range-switcher" role="group" aria-label="热力图时间范围">{([7, 30, 90] as const).map((item) => <button key={item} aria-pressed={range === item} className={range === item ? 'active' : ''} onClick={() => setRange(item)}>{item}天</button>)}</div></div>
       <div className="stat-row">
         <div className="stat"><div className="v"><AnimatedNumber value={profile?.totalXp ?? 0} /></div><div className="k">累计 XP</div></div>
         <div className="stat"><div className="v"><AnimatedNumber value={profile?.bestCombo ?? 0} /></div><div className="k">最佳连击</div></div>
@@ -69,7 +69,7 @@ export default function Dashboard() {
 
       <ProgressionPanel achievements />
       <div className="insight-banner">
-        <div className="insight-mark"><Sparkles size={20} /></div>
+        <div className="insight-mark"><Sparkles size={20} aria-hidden="true" /></div>
         <div className="insight-copy"><strong>成长提示</strong>{isFirstStudy ? <p>完成第一轮练习后，这里会显示你的能力变化</p> : <p>{strongest ? MODULE_META[strongest[0]].name.split('·')[0] : '词汇'} 的练习进度为 {strongest?.[1] ?? 0}%。建议继续练习 {weakest ? MODULE_META[weakest[0]].name.split('·')[0] : '词汇'}。这些数值反映本站练习记录，不代表考试能力评分。</p>}</div>
         <button className="btn btn-ghost" onClick={() => go(isFirstStudy ? 'vocab' : weakest?.[0] ?? 'vocab')}>{isFirstStudy ? '开始第一轮练习' : '去补强 →'}</button>
       </div>
@@ -78,7 +78,7 @@ export default function Dashboard() {
 
       <div className="grid mt20" style={{ alignItems: 'stretch' }}>
         <div className="card chart-interactive">
-          <div className="card-title"><Target size={16} /> 六维能力雷达 <span className="chart-hint">点击维度进入训练</span></div>
+          <div className="card-title"><Target size={16} aria-hidden="true" /> 六维能力雷达 <span className="chart-hint">点击维度进入训练</span></div>
           <RadarChart onModuleSelect={selectModule} />
           <div className="radar-links">{availableEntries.map(([module, value]) => <button key={module} className={selected === module ? 'active' : ''} onClick={() => { setSelected(module); go(module) }}><span style={{ background: MODULE_META[module].color }} />{MODULE_META[module].name.split('·')[0]}<strong>{value}%</strong></button>)}</div>
         </div>
@@ -89,7 +89,7 @@ export default function Dashboard() {
       </div>
 
       <div className="card review-load-card">
-        <div className="card-title"><TimerReset size={16} /> 复习负担 <span className="chart-hint">根据记忆节奏自动安排</span></div>
+        <div className="card-title"><TimerReset size={16} aria-hidden="true" /> 复习负担 <span className="chart-hint">根据记忆节奏自动安排</span></div>
         <div className="review-load-grid">{reviewLoad.map((item) => {
           const due = item.label === '今日到期'
           return <SpotlightCard
@@ -111,7 +111,7 @@ export default function Dashboard() {
       <MistakeReview />
 
       <div className="card">
-        <div className="card-title"><Activity size={16} /> 难度流 · 心流质量</div>
+        <div className="card-title"><Activity size={16} aria-hidden="true" /> 难度流 · 心流质量</div>
         <p className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
           曲线反映你每轮答题时难度随表现的变化。理想心流：难度在挑战中温和爬升、偶有回落。
         </p>
@@ -119,7 +119,7 @@ export default function Dashboard() {
       </div>
 
       <div className="card">
-        <div className="card-title"><Flame size={16} /> 学习热力图（近 {range} 天）</div>
+        <div className="card-title"><Flame size={16} aria-hidden="true" /> 学习热力图（近 {range} 天）</div>
         <Heatmap days={range} today={todayKey} />
       </div>
     </div>

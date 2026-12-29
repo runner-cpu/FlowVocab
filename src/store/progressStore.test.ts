@@ -346,3 +346,41 @@ it('migrates v2 records without losing totals, reviews, settings, progress or se
   expect(await db.dailyStats.get(saved.daily!.date)).toEqual(saved.daily)
   expect(await db.sessions.get(77)).toMatchObject({ total: 10, difficultyFlow: [1, 2] })
 })
+
+describe('SRS anti-gaming, skip-known, and session reset hygiene', () => {
+  it('does not inflate review interval when repeating an unexpired word early', async () => {
+    const baseNow = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(baseNow)
+    await useProgress.getState().answer(answer)
+    const first = await db.userWords.get('atomic-word')
+    expect(first?.interval).toBe(1)
+    expect(first?.successfulReviews).toBe(1)
+
+    vi.spyOn(Date, 'now').mockReturnValue(baseNow + 300_000)
+    await useProgress.getState().answer(answer)
+    const second = await db.userWords.get('atomic-word')
+    expect(second?.total).toBe(2)
+    expect(second?.interval).toBe(1)
+    expect(second?.successfulReviews).toBe(1)
+    expect(second?.nextReview).toBe(first?.nextReview)
+  })
+
+  it('clears in-memory active session during init so reset/import cannot resurrect old sessions', async () => {
+    await useProgress.getState().answer(answer)
+    expect(useProgress.getState().session.total).toBe(1)
+    await useProgress.getState().init(true)
+    expect(useProgress.getState().session.total).toBe(0)
+    expect(useProgress.getState().session.module).toBeNull()
+  })
+
+  it('marks a word as known and collects new words into due review queue', async () => {
+    await useProgress.getState().markWordKnown('known-word')
+    const known = await db.userWords.get('known-word')
+    expect(known).toMatchObject({ status: 'mastered', interval: 30 })
+
+    await useProgress.getState().collectWord('new-reading-word')
+    const collected = await db.userWords.get('new-reading-word')
+    expect(collected).toMatchObject({ status: 'learning' })
+    expect(collected!.nextReview).toBeLessThanOrEqual(Date.now())
+  })
+})
